@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dheefinity Showcase</title>
+<meta name="description" content="How production GenAI and data platforms are built: architecture, code walkthroughs and demos.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a;
+    --border: #e2e2dc; --accent: #1f5f8b; --tag: #eef3f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1d1d1d; --text: #ececea; --muted: #a3a39e;
+      --border: #2e2e2c; --accent: #7fb3d9; --tag: #1f2a33;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 56px 16px 64px; }
+  header p { color: var(--muted); max-width: 640px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; }
+  h2 { font-size: 1.1rem; margin: 40px 0 12px; color: var(--muted); font-weight: 600; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.1rem; }
+  .card p { margin: 0 0 12px; color: var(--muted); font-size: .95rem; }
+  .card ul { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: .9rem; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
+         padding: 2px 10px; font-size: .8rem; }
+  a { color: var(--accent); }
+  footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Dheefinity Showcase</h1>
+    <p>How production GenAI and data platforms are built: architecture, design decisions, measured results
+       and short demo videos. All examples use public or synthetic data.</p>
+  </header>
+
+  <h2>Projects</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>GenAI Regulatory Assistant</h3>
+      <p>Cited answers over public financial regulations, with the engineering behind them made visible.</p>
+      <ul>
+        <li>Swappable RAG: FAISS and pgvector, HNSW / IVF, BM25 + dense with RRF</li>
+        <li>Evaluation matrix with RAGAS and DeepEval</li>
+        <li>MCP tools shared by LangGraph and Google ADK agents</li>
+        <li>Claude and Gemini behind one interface</li>
+      </ul>
+      <span class="tag">In progress</span>
+    </div>
+    <div class="card">
+      <h3>Databricks Regulatory Lakehouse</h3>
+      <p>From file, database and streaming sources to governed, AI-enriched tables.</p>
+      <ul>
+        <li>Lakeflow Connect, Lakeflow pipelines and jobs</li>
+        <li>CDC and Change Data Feed with SCD types 1 and 2</li>
+        <li>Unity Catalog access control and masking</li>
+        <li>Asset Bundles, batch AI inference, Airflow</li>
+      </ul>
+      <span class="tag">Planned</span>
+    </div>
+  </div>
+
+  <footer>
+    <a href="https://www.dheefinity.com">dheefinity.com</a>
+  </footer>
+</div>
+</body>
+</html>
