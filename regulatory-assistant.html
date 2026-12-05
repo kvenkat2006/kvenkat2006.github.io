@@ -51,6 +51,8 @@
   th { color: var(--muted); font-weight: 600; }
   a { color: var(--accent); }
   footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px;
+        overflow-x: auto; font: .85rem/1.5 ui-monospace, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -249,17 +251,51 @@
         twice as fast.</li>
     <li><strong>Failures are mostly search, not the model:</strong> of the 10 questions no configuration got fully
         right, 9 never had the right passage in the top 8, and the model said "not answered" rather than guessing.
-        The next retrieval work targets those: dates ("the March 2026 report") and near-identical reports.</li>
+        The fix for those is below.</li>
     <li>Both questions about documents outside the corpus were answered "not answered" in every configuration.</li>
   </ul>
   <p>Differences are reported with 95% intervals from the same questions answered both ways; when an interval
      includes zero, the page says "within noise" rather than declaring a winner.</p>
 
+  <h3>Fixing the misses: telling look-alike reports apart (chunks "Bc")</h3>
+  <p>The misses came in two kinds. Some questions named one of several near-identical reports ("the Basel III
+     monitoring report published in March 2026"), but the passage holding the answer says nothing about which
+     report it belongs to: titles and dates sit at the top of the document, not in each passage. Others found the
+     right report but ranked the passage 9th to 20th, just below the 8 the model sees.</p>
+  <p><strong>Bc is chunks B with a searched header.</strong> Each passage gets one line naming its document, issuer,
+     date and section, for example:</p>
+  <pre><code>Basel III monitoring report | BCBS | 24 March 2026 | 2. Overview of results</code></pre>
+  <p>The header is added only to what search sees, both the embedding and the keyword index. The passage the
+     model reads and the page cites is unchanged. Search learns which document a passage comes from, and a
+     question costs nothing extra: only the one-off embedding is redone.</p>
+  <table>
+    <tr><th>Chunks B · Claude Haiku, graded by Claude Sonnet</th><th>Without header (B)</th><th>With header (Bc)</th></tr>
+    <tr><td>Right passage in the top 8 (200 generated questions)</td><td>0.88</td><td><strong>0.93</strong></td></tr>
+    <tr><td>Answer correct (232 answerable questions)</td><td>0.91</td><td><strong>0.96</strong></td></tr>
+    <tr><td>Said "not found" although the answer is in the corpus</td><td>7%</td><td><strong>2%</strong></td></tr>
+    <tr><td>Supported by its citations</td><td>0.97</td><td>0.97</td></tr>
+  </table>
+  <p>Correctness rises by 4.3 points (95% interval +1.9 to +7.1). Faithfulness and citation accuracy stay the same.
+     It is now the best configuration measured. One trade-off: on the hand-written questions the right passage is ranked
+     first less often, because passages of the same report now share the header's words. The model sees all 8,
+     so the answers don't suffer.</p>
+  <p><strong>Also tried: a reranker.</strong> A second model (bge-reranker-base, a cross-encoder) rereads the top 30
+     search results together with the question and reorders them. It retrieves best of all (right passage in the
+     top 8 for 0.97 of hand-written and 0.95 of generated questions), but takes about 20 seconds per question on
+     a CPU. Cutting it down to save time loses the gain, so it stays an evaluation option until a GPU or an
+     LLM-based reranker is worth it.</p>
+
+  <h3>A second vector store: pgvector next to FAISS</h3>
+  <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
+     three index types (exact, HNSW, IVF). It returns the same retrieval scores as FAISS. HNSW finds 99.85% of the
+     true nearest 10 at about 5 ms a search, and IVF 96% at about 4 ms. pgvector filters inside the query, which
+     makes searches restricted to a small source much faster than FAISS's search-then-filter. The demo keeps FAISS,
+     because it needs no database server.</p>
+
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>pgvector next to FAISS; fixes for the retrieval misses; Canadian documents
-        (OSFI); the evaluation results as a dashboard in the page; RAGAS and DeepEval as a cross-check of the
-        grading.</td></tr>
+    <tr><th>Phase 2, rest</th><td>Serve chunks Bc in the demo; Canadian documents (OSFI); the evaluation results
+        as a dashboard in the page; RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
     <tr><th>Phase 4</th><td>Evaluation dashboard and agent traces in the page, final design documents, a short
