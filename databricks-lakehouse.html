@@ -61,133 +61,132 @@
   <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
-  <p><span class="tag">Phase 1 built</span><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p><span class="tag">Phases 1–4 built</span><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
 
-  <h2>What it shows today</h2>
+  <h2>What it shows</h2>
   <ul>
-    <li><strong>A dashboard a compliance lead would open on Monday:</strong> open and overdue obligations by
-        regulator and team, when open work falls due, and how control tests are trending.</li>
-    <li><strong>Everything is code.</strong> Schemas, the landing volume, the pipeline, the job and the dashboard
-        are one Databricks Asset Bundle. One command deploys it; a second one removes it.</li>
-    <li><strong>Raw data is kept as it arrived.</strong> Files land in a Unity Catalog volume and Auto Loader
-        appends each new file to a bronze table once, with the file it came from.</li>
-    <li><strong>Data quality is declared, not hoped for.</strong> Silver tables carry rules (known status, valid
-        risk rating, a due date); rows that break them are dropped and counted per rule.</li>
-    <li><strong>Reporting tables hold no personal data.</strong> Owners appear in gold only as their team.</li>
+    <li><strong>Three kinds of source, one pipeline.</strong> Reference files through a volume, a Postgres register
+        through change data capture (Debezium), and a stream of regulatory documents through Redpanda, all read into
+        one declarative pipeline from bronze to gold.</li>
+    <li><strong>History you can query.</strong> AUTO CDC keeps the register as SCD type 1 (current state) and type 2
+        (every version), and gold turns the versions into a list of what changed: status, risk, owner, due date.</li>
+    <li><strong>New rules next to open work.</strong> Each document is linked to the obligations it drives, with a
+        one-line AI summary and the deadline it states, from built-in AI Functions run only on what changed.</li>
+    <li><strong>A run that fails safely, and a repair.</strong> A data-quality gate checks new files before the
+        pipeline loads them. A bad file stops the run; after it is quarantined, a repair run reruns only what failed.</li>
+    <li><strong>Different people, different views of the same tables.</strong> A regulator desk sees only its
+        regulators' rows; personal data is masked for everyone but engineers; one email column is redacted before it is
+        ever stored.</li>
+    <li><strong>Everything is code.</strong> Schemas, volumes, the pipeline, the job, the dashboard and the secret
+        scope are one Databricks Asset Bundle; the governance rules are one SQL file the job applies.</li>
   </ul>
 
   <figure>
-    <img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The Regulatory change radar dashboard: 174 open obligations, 43 overdue, 8 high-risk overdue, control pass rate 83.4% against 75% the month before; bar charts of open and overdue obligations by regulator, open obligations by team and risk, due dates by quarter, and control test results by month" loading="lazy">
-    <figcaption>The dashboard, built from the gold tables: open and overdue work by regulator and team, when it falls
-       due, and control tests by month. Synthetic data; "today" is fixed at 1 Dec 2026.</figcaption>
+    <a href="assets/databricks-lakehouse/what-changed.png"><img src="assets/databricks-lakehouse/what-changed.png" alt="The What changed page of the dashboard: new documents per week over 26 weeks, stacked by jurisdiction (US, EU, global), and new documents by domain, led by securities markets, derivatives and enforcement" loading="lazy"></a>
+    <figcaption>From the "What changed" page: new documents per week by jurisdiction and by domain, as streamed in
+       during a demo. The same page lists every change made to the register, read from the SCD type 2 history, and the
+       documents linked to open obligations with their AI summaries. Public documents; synthetic register.</figcaption>
   </figure>
 
-  <h2>As built (phase 1)</h2>
-  <p>A thin slice through every stage first: data, ingestion, pipeline, dashboard, deployment. Database CDC and
-     streaming come in phase 2.</p>
-  <div class="diagram">
-    <svg viewBox="0 0 900 300" role="img" aria-label="Phase 1 architecture: seed files on the laptop are uploaded to a Unity Catalog volume; one Lakeflow pipeline builds bronze, silver and gold tables; an AI/BI dashboard reads gold; an Asset Bundle deploys it all">
-      <defs>
-        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z"/>
-        </marker>
-      </defs>
-      <text class="zone" x="15" y="26">Laptop</text>
-      <rect class="d" x="15" y="40" width="170" height="70" rx="8"/>
-      <text x="100" y="66" text-anchor="middle" font-weight="600" font-size="13">Seed generator</text>
-      <text class="small" x="100" y="84" text-anchor="middle">register matched to 425</text>
-      <text class="small" x="100" y="98" text-anchor="middle">public documents</text>
-      <rect class="b" x="15" y="170" width="170" height="60" rx="8"/>
-      <text x="100" y="196" text-anchor="middle" font-weight="600" font-size="13">Asset Bundle</text>
-      <text class="small" x="100" y="214" text-anchor="middle">bundle deploy · dev / demo</text>
-
-      <text class="zone" x="225" y="26">Databricks Free Edition · serverless · Unity Catalog "regulake"</text>
-      <rect class="d" x="225" y="40" width="120" height="70" rx="8"/>
-      <text x="285" y="66" text-anchor="middle" font-weight="600" font-size="13">Volume</text>
-      <text class="small" x="285" y="84" text-anchor="middle">ref.landing</text>
-      <text class="small" x="285" y="98" text-anchor="middle">files, one folder each</text>
-      <rect class="e" x="370" y="32" width="390" height="92" rx="10"/>
-      <text class="small" x="380" y="47">Lakeflow declarative pipeline (one for all layers)</text>
-      <rect class="b" x="380" y="55" width="110" height="60" rx="8"/>
-      <text x="435" y="80" text-anchor="middle" font-weight="600" font-size="13">Bronze</text>
-      <text class="small" x="435" y="97" text-anchor="middle">Auto Loader</text>
-      <rect class="b" x="510" y="55" width="110" height="60" rx="8"/>
-      <text x="565" y="80" text-anchor="middle" font-weight="600" font-size="13">Silver</text>
-      <text class="small" x="565" y="97" text-anchor="middle">types + rules</text>
-      <rect class="b" x="640" y="55" width="110" height="60" rx="8"/>
-      <text x="695" y="80" text-anchor="middle" font-weight="600" font-size="13">Gold</text>
-      <text class="small" x="695" y="97" text-anchor="middle">no personal data</text>
-      <rect class="b" x="785" y="40" width="100" height="70" rx="8"/>
-      <text x="835" y="66" text-anchor="middle" font-weight="600" font-size="13">Dashboard</text>
-      <text class="small" x="835" y="84" text-anchor="middle">AI/BI</text>
-      <rect class="b" x="510" y="170" width="200" height="60" rx="8"/>
-      <text x="610" y="196" text-anchor="middle" font-weight="600" font-size="13">Lakeflow job</text>
-      <text class="small" x="610" y="214" text-anchor="middle">refreshes the pipeline</text>
-      <path class="ln" d="M185,75 H223" marker-end="url(#arr)"/>
-      <path class="ln" d="M345,75 H378" marker-end="url(#arr)"/>
-      <path class="ln" d="M490,85 H508" marker-end="url(#arr)"/>
-      <path class="ln" d="M620,85 H638" marker-end="url(#arr)"/>
-      <path class="ln" d="M750,75 H783" marker-end="url(#arr)"/>
-      <path class="ln" d="M610,170 V126" marker-end="url(#arr)"/>
-      <path class="ln dash" d="M185,200 H505" marker-end="url(#arr)"/>
-      <text class="small" x="345" y="192" text-anchor="middle">creates schemas, volume, pipeline, job, dashboard</text>
-      <text class="small" x="15" y="270">Phase 2 adds a per-demo source server: Postgres with change data capture (Debezium) and Redpanda streams,</text>
-      <text class="small" x="15" y="286">read by the same pipeline into SCD type 1 and type 2 tables.</text>
-    </svg>
-  </div>
+  <h2>Architecture</h2>
+  <figure>
+    <img src="assets/databricks-lakehouse/target-architecture.png" alt="Architecture: a laptop with the Asset Bundle and reference files; a per-demo Hetzner server with Postgres, Debezium, a document replayer and Redpanda; Databricks with a volume, one pipeline from bronze to gold, AI enrichment, a job, a dashboard and Unity Catalog governance" loading="lazy">
+    <figcaption>Laptop, a source server that exists only during a demo, and Databricks. The Airflow box is written
+       (a DAG that starts the same job) but not part of the demo.</figcaption>
+  </figure>
 
   <h3>Data</h3>
   <p>The documents are the same 425 public regulatory documents as the
      <a href="regulatory-assistant.html">GenAI Regulatory Assistant</a>. Around them sits a synthetic obligations
      register: 300 obligations for a fictional firm, generated to match the corpus (the same regulators and topics, in
      the same proportions, each obligation linked to real documents), 40 fictional owners, and three months of
-     control-test results. The corpus's 68 inconsistent topic tags are mapped to 12 domains.</p>
+     control-test results. The corpus's 68 inconsistent topic tags are mapped to 12 domains; the mapping lives once, in
+     code, and reaches Databricks as a reference file.</p>
+
+  <h3>Sources: a server that exists only during a demo</h3>
+  <p>A small cloud server is created for each demo and deleted after it. It runs Postgres with the register, a
+     simulator that changes it every few seconds, Debezium turning those changes into events, a replayer streaming the
+     documents, and Redpanda (Kafka-compatible) carrying both. Databricks reads Redpanda over the internet with TLS and
+     a password generated for that demo, which a script copies into a Databricks secret scope without ever printing it.</p>
+  <p>Kafka lands in bronze through a job task, not inside the pipeline: the pipeline never depends on a server that
+     may not exist. Each server is a new source whose offsets start at zero, so every row records which server it came
+     from, and silver keeps only the latest server's state (or the seed snapshot when no demo has run).</p>
 
   <h3>Pipeline</h3>
   <ul>
-    <li><strong>Bronze:</strong> one streaming table per kind of file. Each file is read once; every row keeps the
-        file it came from and when it was loaded.</li>
-    <li><strong>Silver:</strong> typed columns, the newest snapshot per record, and data-quality rules with counts in
-        the pipeline's event log.</li>
-    <li><strong>Gold:</strong> one row per obligation (open, overdue, days overdue, latest control test) and one row
-        per control test, both labelled with regulator, jurisdiction, domain and team. "Today" is a pipeline setting,
-        so the demo tells the same story on any day.</li>
+    <li><strong>Bronze:</strong> files by Auto Loader (each file read once, with its name and load time) and every Kafka
+        message as it arrived.</li>
+    <li><strong>Silver:</strong> typed columns and data-quality rules; AUTO CDC into SCD type 1 and type 2 for the
+        register, ordered by event time and log position so a later demo correctly overrides an earlier one; documents
+        with Change Data Feed on.</li>
+    <li><strong>Gold:</strong> obligations (open, overdue, latest control test), control tests, new documents per week,
+        register changes (one row per changed field, from SCD 2), and documents linked to obligations.</li>
+  </ul>
+  <figure>
+    <a href="assets/databricks-lakehouse/dashboard.png"><img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The dashboard's Overview page: open, overdue and high-risk overdue obligations, control pass rate, and bar charts by regulator, team and risk, due quarter and test month" loading="lazy"></a>
+    <figcaption>The Overview page, from the gold tables: open and overdue work by regulator and team, when it falls
+       due, and control tests by month.</figcaption>
+  </figure>
+
+  <h3>The job: a quality gate, a repair, and AI only for what changed</h3>
+  <figure>
+    <a href="assets/databricks-lakehouse/job-repair.png"><img src="assets/databricks-lakehouse/job-repair.png" alt="Timeline of one job run: dq_check fails twice (an automatic retry), refresh_pipeline and ai_enrich are skipped; after a repair, dq_check passes and the pipeline and AI enrichment run, while ingest_kafka is not run again" loading="lazy"></a>
+    <figcaption>One run, start to finish: the data-quality gate fails on a bad file (twice, with the automatic retry),
+       the pipeline and enrichment are skipped; the file is quarantined and the run repaired (dashed line). Only the
+       failed task and what depends on it run again.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Gate before the pipeline.</strong> Bronze only appends, so a bad row that got in would stay. The gate
+        checks the landing files first and writes every finding to a table.</li>
+    <li><strong>AI enrichment over Change Data Feed.</strong> Built-in AI Functions summarise each document, pick its
+        domain and extract the obligation and deadline it states. A watermark on the table's change feed and a content
+        hash mean a replayed document is never sent to the model twice; a per-run cap and a priority (documents linked
+        to open obligations first) keep within Free Edition's daily limits.</li>
   </ul>
 
-  <h3>Deployment</h3>
-  <p>A Databricks Asset Bundle declares every workspace object. A development target prefixes all names with the
-     developer's, so development and the demo share one workspace without clashing. Dashboard queries use bare table
-     names; the bundle tells each deployment which schema to read.</p>
+  <h3>Governance</h3>
+  <p>Four personas: engineers (everything), analysts (all rows, personal data masked) and three regulator desks
+     (US, EU, global). Three techniques, each where it fits:</p>
+  <table>
+    <tr><th>Technique</th><th>What it does here</th></tr>
+    <tr><td>Row filter</td><td>One function on six tables: a desk sees only the regulators mapped to its group.</td></tr>
+    <tr><td>Attribute-based masking (ABAC)</td><td>One policy per schema masks every column tagged as personal data,
+        including columns tagged later.</td></tr>
+    <tr><td>Masking on write</td><td>The register's owner table stores only a redacted email and a hash; the raw value
+        never reaches silver.</td></tr>
+  </table>
+  <figure>
+    <a href="assets/databricks-lakehouse/persona-eu-desk.png"><img src="assets/databricks-lakehouse/persona-eu-desk.png" alt="The dashboard's Overview as seen by the EU regulator desk: obligations by regulator show only ESMA, EU and ECB; teams, due quarters and control tests cover only those obligations" loading="lazy"></a>
+    <figcaption>The same dashboard, signed in as the EU desk: only ESMA, ECB and EU. The dashboard runs as each
+         viewer, so the row filter applies.</figcaption>
+  </figure>
+  <figure>
+    <a href="assets/databricks-lakehouse/lineage.png"><img src="assets/databricks-lakehouse/lineage.png" alt="Unity Catalog lineage graph: the view doc_impact_briefing is built from the pipeline's materialized view doc_obligation_impact and the table document_enrichment written by the AI enrichment job" loading="lazy"></a>
+    <figcaption>Lineage, recorded by Unity Catalog with nothing to configure: the briefing view joins a pipeline
+         table and a table written by the AI enrichment job. Owner names are blanked out.</figcaption>
+  </figure>
+  <p>Learned on the way: a pipeline reads through row filters and masks as the user it runs as, so filters sit on the
+     tables people query and that user stays an engineer; a governed tag stops its column from being dropped; group
+     changes take a few minutes to reach queries.</p>
 
   <h3>Working within Databricks Free Edition</h3>
-  <p>The project runs on Free Edition: serverless only, one small SQL warehouse, a few concurrent tasks, no
-     managed database connectors. Each limit was tested and shapes the design:</p>
+  <p>Serverless only, one small SQL warehouse, a few concurrent tasks, no managed database connectors, daily limits.
+     Each limit was tested and shapes the design:</p>
   <table>
     <tr><th>Limit</th><th>Design response</th></tr>
-    <tr><td>No managed database (CDC) connectors</td><td>Change data capture with Debezium into Redpanda, read by the
-        pipeline (phase 2); the managed connector is described here instead.</td></tr>
+    <tr><td>No managed database (CDC) connectors</td><td>Change data capture with Debezium into Redpanda, landed by a
+        job task; the managed connector is described here instead.</td></tr>
     <tr><td>Catalogs can't be created through the API</td><td>A one-line SQL script creates the catalog once;
         everything inside it is in the bundle.</td></tr>
-    <tr><td>One active pipeline per type</td><td>One pipeline for all layers.</td></tr>
-    <tr><td>At most 5 concurrent job tasks</td><td>A narrow job graph.</td></tr>
+    <tr><td>Groups are workspace-level and can't be granted to</td><td>Row filters and masks check group membership;
+        table grants go to users, from a script that keeps names out of the repository.</td></tr>
+    <tr><td>One active pipeline per type, 5 concurrent tasks</td><td>One pipeline for all layers; a narrow job graph.</td></tr>
+    <tr><td>Daily compute limits</td><td>AI enrichment only on changed documents, capped per run.</td></tr>
     <tr><td>Data may be used for training</td><td>Public documents and synthetic data only.</td></tr>
   </table>
 
   <h2>What comes next</h2>
-  <table>
-    <tr><th>Phase 2</th><td>Sources on a per-demo server: Postgres with Debezium change data capture and Redpanda
-        replaying new documents. AUTO CDC into SCD type 1 (current) and type 2 (history); Change Data Feed.</td></tr>
-    <tr><th>Phase 3</th><td>A multi-task job with a deliberate failure and a repair run; AI enrichment of new
-        documents with AI Functions (classify, extract, summarize); which obligations a new rule affects; Airflow
-        triggering the job.</td></tr>
-    <tr><th>Phase 4</th><td>Unity Catalog governance: grants per persona, row filters by regulator, column masks,
-        attribute-based policies on tagged columns, masking on write, lineage; a short video.</td></tr>
-  </table>
-
-  <figure>
-    <img src="assets/databricks-lakehouse/target-architecture.png" alt="Target architecture: a laptop with the Asset Bundle and reference files; a per-demo Hetzner server with Postgres, Debezium, a document replayer and Redpanda; Databricks with a volume, one pipeline from bronze to gold, AI enrichment, a job, a dashboard and Unity Catalog governance" loading="lazy">
-    <figcaption>Where it is going: the full design, with change data capture, streaming, AI enrichment and governance.</figcaption>
-  </figure>
+  <p>A short video of a demo run, and a final pass on the design document.</p>
 
   <footer>
     <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>
