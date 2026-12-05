@@ -61,7 +61,7 @@
   <p class="lead">Ask a question about financial regulation and get an answer that cites the passages it rests
      on, or a plain "not answered" when the documents don't cover it. Built to show how a production RAG system
      is put together, measured and run.</p>
-  <p><span class="tag">Phase 1 built</span><span class="tag">Public data only</span></p>
+  <p><span class="tag">Phase 1 built</span><span class="tag">Phase 2 in progress</span><span class="tag">Public data only</span></p>
 
   <h2>What it does</h2>
   <ul>
@@ -86,7 +86,7 @@
     </figure>
   </div>
 
-  <h2>Phase 1 as built</h2>
+  <h2>As built</h2>
   <p>A thin slice through every stage first (data, retrieval, model, API, page, deployment), then depth.</p>
   <div class="diagram">
     <svg viewBox="0 0 900 480" role="img" aria-label="Phase 1 architecture: offline indexing on the laptop, and one container on a demo server that answers questions">
@@ -105,7 +105,7 @@
       <text class="small" x="270" y="84" text-anchor="middle">425 documents</text>
       <rect class="b" x="375" y="40" width="150" height="60" rx="8"/>
       <text x="450" y="66" text-anchor="middle" font-weight="600" font-size="13">Chunk</text>
-      <text class="small" x="450" y="84" text-anchor="middle">9,168 passages</text>
+      <text class="small" x="450" y="84" text-anchor="middle">by section · 10,386 passages</text>
       <rect class="b" x="555" y="40" width="150" height="60" rx="8"/>
       <text x="630" y="66" text-anchor="middle" font-weight="600" font-size="13">Embed</text>
       <text class="small" x="630" y="84" text-anchor="middle">bge-small, local</text>
@@ -146,7 +146,7 @@
       <text class="small" x="630" y="344" text-anchor="middle">numbered passages</text>
       <rect class="b" x="375" y="300" width="150" height="60" rx="8"/>
       <text x="450" y="326" text-anchor="middle" font-weight="600" font-size="13">LLM interface</text>
-      <text class="small" x="450" y="344" text-anchor="middle">Claude now · Gemini next</text>
+      <text class="small" x="450" y="344" text-anchor="middle">Claude · Gemini</text>
       <rect class="b" x="195" y="300" width="150" height="60" rx="8"/>
       <text x="270" y="326" text-anchor="middle" font-weight="600" font-size="13">Check citations</text>
       <text class="small" x="270" y="344" text-anchor="middle">drop invented [n]</text>
@@ -199,11 +199,67 @@
     <tr><th>Image</th><td>~1.9 GB (CPU-only PyTorch; healthy ~10 s after start)</td></tr>
   </table>
 
+  <h2>Phase 2 so far: measuring it</h2>
+  <p>Phase 2 adds alternatives behind the existing interfaces and measures them, so every choice in the demo rests
+     on numbers rather than taste.</p>
+
+  <h3>Two ways to cut documents into passages</h3>
+  <ul>
+    <li><strong>A, fixed windows:</strong> 400-token windows with overlap. Simple and uniform, but 70% of
+        passages start mid-sentence.</li>
+    <li><strong>B, structure-aware:</strong> follows the documents' own sections, packs small ones together and
+        splits large ones at sentence ends, carrying the section heading along. 1.4% of passages start
+        mid-sentence, and 61% carry a heading.</li>
+  </ul>
+
+  <h3>Questions with known answers</h3>
+  <p>34 hand-written questions over 12 sources (2 of them deliberately about documents the corpus lacks), and 200
+     more written by a model from sampled passages, each kept only if it stands alone and doesn't copy the
+     passage's wording. The ground truth is a short quote from the source document rather than a passage ID, so the
+     same questions score both chunkers fairly.</p>
+
+  <h3>Retrieval: is the right passage among the 8 the model sees?</h3>
+  <table>
+    <tr><th>Configuration (200 generated questions)</th><th>In top 8</th><th>Ranked first</th></tr>
+    <tr><td>Hybrid (meaning + keywords), chunks A</td><td>0.91</td><td>0.58</td></tr>
+    <tr><td>Hybrid, chunks B</td><td>0.88</td><td>0.54</td></tr>
+    <tr><td>Meaning only, chunks A</td><td>0.83</td><td>0.51</td></tr>
+    <tr><td>Keywords only, chunks A</td><td>0.92</td><td>0.65</td></tr>
+  </table>
+  <p>Hybrid search beats meaning-only search clearly (+7.5 points, 95% interval +3 to +12). Keywords alone do as
+     well as hybrid here, probably because generated questions name documents and terms; on the hand-written
+     questions, meaning-based search did as well or better, so the demo keeps hybrid. A vs B is within noise.
+     Exact search and the HNSW index give identical results; IVF loses 1–2 points.</p>
+
+  <h3>Answers: graded by a stronger model</h3>
+  <p>Every question was answered in four configurations (chunks A or B × Claude Haiku or Gemini Flash-Lite) and
+     each answer graded by Claude Sonnet against the reference answer: is it correct, is every claim supported by
+     the passages it cites, and does each citation support its sentence? 936 answers in total.</p>
+  <table>
+    <tr><th>Configuration</th><th>Correct</th><th>Supported by its citations</th><th>Citations accurate</th></tr>
+    <tr><td>Chunks A · Claude Haiku</td><td>0.92</td><td>0.97</td><td>0.98</td></tr>
+    <tr><td>Chunks B · Claude Haiku</td><td>0.91</td><td>0.97</td><td>0.98</td></tr>
+    <tr><td>Chunks A · Gemini Flash-Lite</td><td>0.91</td><td>0.99</td><td>0.96</td></tr>
+    <tr><td>Chunks B · Gemini Flash-Lite</td><td>0.89</td><td>0.98</td><td>0.96</td></tr>
+  </table>
+  <ul>
+    <li><strong>A and B answer equally well,</strong> and B sends 13% less text to the model, with passages that
+        read cleanly. <strong>The demo now serves B.</strong></li>
+    <li><strong>Claude is slightly more accurate</strong> (+2 points, interval excluding zero); Gemini answers about
+        twice as fast.</li>
+    <li><strong>Failures are mostly search, not the model:</strong> of the 10 questions no configuration got fully
+        right, 9 never had the right passage in the top 8, and the model said "not answered" rather than guessing.
+        The next retrieval work targets those: dates ("the March 2026 report") and near-identical reports.</li>
+    <li>Both questions about documents outside the corpus were answered "not answered" in every configuration.</li>
+  </ul>
+  <p>Differences are reported with 95% intervals from the same questions answered both ways; when an interval
+     includes zero, the page says "within noise" rather than declaring a winner.</p>
+
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2</th><td>A second, structure-aware chunker; pgvector next to FAISS; HNSW vs IVF; an evaluation
-        matrix (chunking × store × retrieval) with RAGAS and DeepEval; Gemini behind the same interface; Canadian
-        documents (OSFI).</td></tr>
+    <tr><th>Phase 2, rest</th><td>pgvector next to FAISS; fixes for the retrieval misses; Canadian documents
+        (OSFI); the evaluation results as a dashboard in the page; RAGAS and DeepEval as a cross-check of the
+        grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
     <tr><th>Phase 4</th><td>Evaluation dashboard and agent traces in the page, final design documents, a short
