@@ -321,6 +321,23 @@
      the OSFI questions from 0.84 to 0.94. Faithfulness and citation accuracy showed no clear difference. The price
      is 23% more text per question and about 0.1 seconds. <strong>The demo now gives the model 10 passages.</strong></p>
 
+  <h3>The evaluation, inside the app</h3>
+  <p>All of these results are also a second view of the assistant itself, next to the question box. It shows
+     today's scores per question set; every configuration tried, in order, with its difference from the one before
+     and the 95% interval; the full retrieval matrix (chunker × index × search mode); and all 251 questions with the
+     answers given with 8 and with 10 passages, each with its grade and the grader's reason. It is built from the
+     saved evaluation runs, so opening it calls no model and costs nothing.</p>
+  <figure>
+    <img src="assets/regulatory-assistant/evaluation-dashboard.png" alt="The evaluation view: five score tiles (correct 96.6%, faithful 96.6%, citations 96.0%, not found 2.4%, unanswerable declined 100%), a table per question set, and a dot plot of correctness for each configuration from chunks A with Gemini to Bc with 10 passages" loading="lazy">
+    <figcaption>The evaluation view. Each dot is a configuration's correctness; the right-hand column says whether the
+      change from the previous one is clear or within the noise.</figcaption>
+  </figure>
+  <p>Building it turned up something to test next: on these question sets, <strong>keyword search alone (BM25)
+     ranks the right passage in the top 8 as often as the hybrid search, or more often</strong> (generated 0.96 vs
+     0.93, OSFI 0.94 vs 0.88, hand-written 0.91 for both). The generated questions share their passage's words, which
+     favours keywords, but the OSFI questions were written by hand. An answer check will decide the demo's search
+     mode.</p>
+
   <h3>A second vector store: pgvector next to FAISS</h3>
   <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
      three index types (exact, HNSW, IVF). It returns the same retrieval scores as FAISS. HNSW finds 99.85% of the
@@ -330,11 +347,11 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>The remaining retrieval misses (look-alike reports, dates); the evaluation results
-        as a dashboard in the page; RAGAS and DeepEval as a cross-check of the grading.</td></tr>
+    <tr><th>Phase 2, rest</th><td>Keyword-only vs hybrid search, measured on answers; the remaining retrieval
+        misses (look-alike reports, dates); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
-    <tr><th>Phase 4</th><td>Evaluation dashboard and agent traces in the page, final design documents, a short
+    <tr><th>Phase 4</th><td>Agent traces in the page, final design documents, a short
         video.</td></tr>
   </table>
 
