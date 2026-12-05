@@ -335,8 +335,13 @@
   <p>Building it turned up something to test next: on these question sets, <strong>keyword search alone (BM25)
      ranks the right passage in the top 8 as often as the hybrid search, or more often</strong> (generated 0.96 vs
      0.93, OSFI 0.94 vs 0.88, hand-written 0.91 for both). The generated questions share their passage's words, which
-     favours keywords, but the OSFI questions were written by hand. An answer check will decide the demo's search
-     mode.</p>
+     favours keywords, but the OSFI questions were written by hand.</p>
+  <p>So keyword-only search was answer-checked against hybrid, both with 10 passages, on all 251 questions. The
+     result is a tie: correctness 0.968 vs 0.966 (difference +0.2 points, 95% interval −2.2 to +2.4). Faithfulness
+     came out slightly higher with keywords only (+1.8 points, interval +0.2 to +3.6), and 14 questions changed grade
+     in both directions. <strong>Hybrid search stays.</strong> These questions mostly reuse the documents' own
+     wording, which is what keyword search rewards; a user who asks the same thing in other words needs the
+     meaning-based half. A set of rephrased questions would settle it.</p>
 
   <h3>A second vector store: pgvector next to FAISS</h3>
   <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
@@ -347,7 +352,7 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>Keyword-only vs hybrid search, measured on answers; the remaining retrieval
+    <tr><th>Phase 2, rest</th><td>Rephrased questions, to test what keyword search can't; the remaining retrieval
         misses (look-alike reports, dates); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
