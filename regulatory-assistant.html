@@ -246,7 +246,7 @@
   </table>
   <ul>
     <li><strong>A and B answer equally well,</strong> and B sends 13% less text to the model, with passages that
-        read cleanly. <strong>The demo now serves B.</strong></li>
+        read cleanly, so the demo moved to B (and then to Bc, below).</li>
     <li><strong>Claude is slightly more accurate</strong> (+2 points, interval excluding zero); Gemini answers about
         twice as fast.</li>
     <li><strong>Failures are mostly search, not the model:</strong> of the 10 questions no configuration got fully
@@ -276,7 +276,7 @@
     <tr><td>Supported by its citations</td><td>0.97</td><td>0.97</td></tr>
   </table>
   <p>Correctness rises by 4.3 points (95% interval +1.9 to +7.1). Faithfulness and citation accuracy stay the same.
-     It is now the best configuration measured. One trade-off: on the hand-written questions the right passage is ranked
+     It is now the best configuration measured, and <strong>the demo serves Bc.</strong> One trade-off: on the hand-written questions the right passage is ranked
      first less often, because passages of the same report now share the header's words. The model sees all 8,
      so the answers don't suffer.</p>
   <p><strong>Also tried: a reranker.</strong> A second model (bge-reranker-base, a cross-encoder) rereads the top 30
@@ -294,7 +294,7 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>Serve chunks Bc in the demo; Canadian documents (OSFI); the evaluation results
+    <tr><th>Phase 2, rest</th><td>Canadian documents (OSFI); the evaluation results
         as a dashboard in the page; RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
