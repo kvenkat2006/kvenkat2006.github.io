@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Databricks Regulatory Lakehouse · Dheefinity Showcase</title>
+<meta name="description" content="A regulatory-change lakehouse on Databricks: files, database CDC and streaming sources into governed, AI-enriched tables, and how it is built.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a;
+    --border: #e2e2dc; --accent: #1f5f8b; --tag: #eef3f7;
+    --box: #e6eff7; --box-line: #8fb0cc; --data: #fbf2d9; --data-line: #c9a94f; --ext: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1d1d1d; --text: #ececea; --muted: #a3a39e;
+      --border: #2e2e2c; --accent: #7fb3d9; --tag: #1f2a33;
+      --box: #1d2a36; --box-line: #4d6f8c; --data: #2f2a1b; --data-line: #8a7535; --ext: #232321;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 40px 16px 64px; }
+  nav a { font-size: .9rem; }
+  h1 { font-size: 2rem; margin: 16px 0 4px; }
+  .lead { color: var(--muted); max-width: 700px; margin: 0 0 8px; }
+  h2 { font-size: 1.3rem; margin: 44px 0 10px; }
+  h3 { font-size: 1.05rem; margin: 22px 0 6px; }
+  p, li { max-width: 760px; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
+         padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
+               background: #fff; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .shots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { fill: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .diagram .small { fill: var(--muted); font-size: 11px; }
+  .diagram .zone { fill: var(--muted); font-size: 12px; font-weight: 600; }
+  .diagram .b { fill: var(--box); stroke: var(--box-line); }
+  .diagram .d { fill: var(--data); stroke: var(--data-line); }
+  .diagram .e { fill: var(--ext); stroke: var(--muted); stroke-dasharray: 4 3; }
+  .diagram .ln { stroke: var(--muted); fill: none; stroke-width: 1.3; }
+  .diagram .dash { stroke-dasharray: 4 3; }
+  .diagram marker path { fill: var(--muted); }
+  table { border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./">← All projects</a></nav>
+
+  <h1>Databricks Regulatory Lakehouse</h1>
+  <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
+     This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
+     to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
+  <p><span class="tag">Phase 1 built</span><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+
+  <h2>What it shows today</h2>
+  <ul>
+    <li><strong>A dashboard a compliance lead would open on Monday:</strong> open and overdue obligations by
+        regulator and team, when open work falls due, and how control tests are trending.</li>
+    <li><strong>Everything is code.</strong> Schemas, the landing volume, the pipeline, the job and the dashboard
+        are one Databricks Asset Bundle. One command deploys it; a second one removes it.</li>
+    <li><strong>Raw data is kept as it arrived.</strong> Files land in a Unity Catalog volume and Auto Loader
+        appends each new file to a bronze table once, with the file it came from.</li>
+    <li><strong>Data quality is declared, not hoped for.</strong> Silver tables carry rules (known status, valid
+        risk rating, a due date); rows that break them are dropped and counted per rule.</li>
+    <li><strong>Reporting tables hold no personal data.</strong> Owners appear in gold only as their team.</li>
+  </ul>
+
+  <figure>
+    <img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The Regulatory change radar dashboard: 174 open obligations, 43 overdue, 8 high-risk overdue, control pass rate 83.4% against 75% the month before; bar charts of open and overdue obligations by regulator, open obligations by team and risk, due dates by quarter, and control test results by month" loading="lazy">
+    <figcaption>The dashboard, built from the gold tables: open and overdue work by regulator and team, when it falls
+       due, and control tests by month. Synthetic data; "today" is fixed at 1 Dec 2026.</figcaption>
+  </figure>
+
+  <h2>As built (phase 1)</h2>
+  <p>A thin slice through every stage first: data, ingestion, pipeline, dashboard, deployment. Database CDC and
+     streaming come in phase 2.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Phase 1 architecture: seed files on the laptop are uploaded to a Unity Catalog volume; one Lakeflow pipeline builds bronze, silver and gold tables; an AI/BI dashboard reads gold; an Asset Bundle deploys it all">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+      <text class="zone" x="15" y="26">Laptop</text>
+      <rect class="d" x="15" y="40" width="170" height="70" rx="8"/>
+      <text x="100" y="66" text-anchor="middle" font-weight="600" font-size="13">Seed generator</text>
+      <text class="small" x="100" y="84" text-anchor="middle">register matched to 425</text>
+      <text class="small" x="100" y="98" text-anchor="middle">public documents</text>
+      <rect class="b" x="15" y="170" width="170" height="60" rx="8"/>
+      <text x="100" y="196" text-anchor="middle" font-weight="600" font-size="13">Asset Bundle</text>
+      <text class="small" x="100" y="214" text-anchor="middle">bundle deploy · dev / demo</text>
+
+      <text class="zone" x="225" y="26">Databricks Free Edition · serverless · Unity Catalog "regulake"</text>
+      <rect class="d" x="225" y="40" width="120" height="70" rx="8"/>
+      <text x="285" y="66" text-anchor="middle" font-weight="600" font-size="13">Volume</text>
+      <text class="small" x="285" y="84" text-anchor="middle">ref.landing</text>
+      <text class="small" x="285" y="98" text-anchor="middle">files, one folder each</text>
+      <rect class="e" x="370" y="32" width="390" height="92" rx="10"/>
+      <text class="small" x="380" y="47">Lakeflow declarative pipeline (one for all layers)</text>
+      <rect class="b" x="380" y="55" width="110" height="60" rx="8"/>
+      <text x="435" y="80" text-anchor="middle" font-weight="600" font-size="13">Bronze</text>
+      <text class="small" x="435" y="97" text-anchor="middle">Auto Loader</text>
+      <rect class="b" x="510" y="55" width="110" height="60" rx="8"/>
+      <text x="565" y="80" text-anchor="middle" font-weight="600" font-size="13">Silver</text>
+      <text class="small" x="565" y="97" text-anchor="middle">types + rules</text>
+      <rect class="b" x="640" y="55" width="110" height="60" rx="8"/>
+      <text x="695" y="80" text-anchor="middle" font-weight="600" font-size="13">Gold</text>
+      <text class="small" x="695" y="97" text-anchor="middle">no personal data</text>
+      <rect class="b" x="785" y="40" width="100" height="70" rx="8"/>
+      <text x="835" y="66" text-anchor="middle" font-weight="600" font-size="13">Dashboard</text>
+      <text class="small" x="835" y="84" text-anchor="middle">AI/BI</text>
+      <rect class="b" x="510" y="170" width="200" height="60" rx="8"/>
+      <text x="610" y="196" text-anchor="middle" font-weight="600" font-size="13">Lakeflow job</text>
+      <text class="small" x="610" y="214" text-anchor="middle">refreshes the pipeline</text>
+      <path class="ln" d="M185,75 H223" marker-end="url(#arr)"/>
+      <path class="ln" d="M345,75 H378" marker-end="url(#arr)"/>
+      <path class="ln" d="M490,85 H508" marker-end="url(#arr)"/>
+      <path class="ln" d="M620,85 H638" marker-end="url(#arr)"/>
+      <path class="ln" d="M750,75 H783" marker-end="url(#arr)"/>
+      <path class="ln" d="M610,170 V126" marker-end="url(#arr)"/>
+      <path class="ln dash" d="M185,200 H505" marker-end="url(#arr)"/>
+      <text class="small" x="345" y="192" text-anchor="middle">creates schemas, volume, pipeline, job, dashboard</text>
+      <text class="small" x="15" y="270">Phase 2 adds a per-demo source server: Postgres with change data capture (Debezium) and Redpanda streams,</text>
+      <text class="small" x="15" y="286">read by the same pipeline into SCD type 1 and type 2 tables.</text>
+    </svg>
+  </div>
+
+  <h3>Data</h3>
+  <p>The documents are the same 425 public regulatory documents as the
+     <a href="regulatory-assistant.html">GenAI Regulatory Assistant</a>. Around them sits a synthetic obligations
+     register: 300 obligations for a fictional firm, generated to match the corpus (the same regulators and topics, in
+     the same proportions, each obligation linked to real documents), 40 fictional owners, and three months of
+     control-test results. The corpus's 68 inconsistent topic tags are mapped to 12 domains.</p>
+
+  <h3>Pipeline</h3>
+  <ul>
+    <li><strong>Bronze:</strong> one streaming table per kind of file. Each file is read once; every row keeps the
+        file it came from and when it was loaded.</li>
+    <li><strong>Silver:</strong> typed columns, the newest snapshot per record, and data-quality rules with counts in
+        the pipeline's event log.</li>
+    <li><strong>Gold:</strong> one row per obligation (open, overdue, days overdue, latest control test) and one row
+        per control test, both labelled with regulator, jurisdiction, domain and team. "Today" is a pipeline setting,
+        so the demo tells the same story on any day.</li>
+  </ul>
+
+  <h3>Deployment</h3>
+  <p>A Databricks Asset Bundle declares every workspace object. A development target prefixes all names with the
+     developer's, so development and the demo share one workspace without clashing. Dashboard queries use bare table
+     names; the bundle tells each deployment which schema to read.</p>
+
+  <h3>Working within Databricks Free Edition</h3>
+  <p>The project runs on Free Edition: serverless only, one small SQL warehouse, a few concurrent tasks, no
+     managed database connectors. Each limit was tested and shapes the design:</p>
+  <table>
+    <tr><th>Limit</th><th>Design response</th></tr>
+    <tr><td>No managed database (CDC) connectors</td><td>Change data capture with Debezium into Redpanda, read by the
+        pipeline (phase 2); the managed connector is described here instead.</td></tr>
+    <tr><td>Catalogs can't be created through the API</td><td>A one-line SQL script creates the catalog once;
+        everything inside it is in the bundle.</td></tr>
+    <tr><td>One active pipeline per type</td><td>One pipeline for all layers.</td></tr>
+    <tr><td>At most 5 concurrent job tasks</td><td>A narrow job graph.</td></tr>
+    <tr><td>Data may be used for training</td><td>Public documents and synthetic data only.</td></tr>
+  </table>
+
+  <h2>What comes next</h2>
+  <table>
+    <tr><th>Phase 2</th><td>Sources on a per-demo server: Postgres with Debezium change data capture and Redpanda
+        replaying new documents. AUTO CDC into SCD type 1 (current) and type 2 (history); Change Data Feed.</td></tr>
+    <tr><th>Phase 3</th><td>A multi-task job with a deliberate failure and a repair run; AI enrichment of new
+        documents with AI Functions (classify, extract, summarize); which obligations a new rule affects; Airflow
+        triggering the job.</td></tr>
+    <tr><th>Phase 4</th><td>Unity Catalog governance: grants per persona, row filters by regulator, column masks,
+        attribute-based policies on tagged columns, masking on write, lineage; a short video.</td></tr>
+  </table>
+
+  <figure>
+    <img src="assets/databricks-lakehouse/target-architecture.png" alt="Target architecture: a laptop with the Asset Bundle and reference files; a per-demo Hetzner server with Postgres, Debezium, a document replayer and Redpanda; Databricks with a volume, one pipeline from bronze to gold, AI enrichment, a job, a dashboard and Unity Catalog governance" loading="lazy">
+    <figcaption>Where it is going: the full design, with change data capture, streaming, AI enrichment and governance.</figcaption>
+  </figure>
+
+  <footer>
+    <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>
+  </footer>
+</div>
+</body>
+</html>
