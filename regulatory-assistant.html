@@ -83,8 +83,8 @@
       <figcaption>A cited answer. It also says which part of the question the passages leave open.</figcaption>
     </figure>
     <figure>
-      <img src="assets/regulatory-assistant/not-answered.png" alt="The question about OSFI Guideline E-23 marked as not answered from the corpus, citing the one passage that only names it" loading="lazy">
-      <figcaption>"Not answered": the corpus only names this guideline in a reference list, and the assistant says so.</figcaption>
+      <img src="assets/regulatory-assistant/not-answered.png" alt="A question about OSFI Guideline E-23 marked as not answered, citing the one passage that only names it (taken before OSFI was added)" loading="lazy">
+      <figcaption>"Not answered": the corpus then only named this guideline in a reference list, and the assistant said so. OSFI's guidelines have since been added; B-13 now plays this role.</figcaption>
     </figure>
   </div>
 
@@ -101,13 +101,13 @@
       <text class="zone" x="15" y="26">Offline · built on the laptop</text>
       <rect class="e" x="15" y="40" width="150" height="60" rx="8"/>
       <text x="90" y="66" text-anchor="middle" font-weight="600" font-size="13">Public regulations</text>
-      <text class="small" x="90" y="84" text-anchor="middle">13 sources · 1,207 docs</text>
+      <text class="small" x="90" y="84" text-anchor="middle">13 sources + OSFI</text>
       <rect class="b" x="195" y="40" width="150" height="60" rx="8"/>
       <text x="270" y="66" text-anchor="middle" font-weight="600" font-size="13">Curate</text>
-      <text class="small" x="270" y="84" text-anchor="middle">425 documents</text>
+      <text class="small" x="270" y="84" text-anchor="middle">427 documents</text>
       <rect class="b" x="375" y="40" width="150" height="60" rx="8"/>
       <text x="450" y="66" text-anchor="middle" font-weight="600" font-size="13">Chunk</text>
-      <text class="small" x="450" y="84" text-anchor="middle">by section · 10,386 passages</text>
+      <text class="small" x="450" y="84" text-anchor="middle">by section · 10,436 passages</text>
       <rect class="b" x="555" y="40" width="150" height="60" rx="8"/>
       <text x="630" y="66" text-anchor="middle" font-weight="600" font-size="13">Embed</text>
       <text class="small" x="630" y="84" text-anchor="middle">bge-small, local</text>
@@ -167,7 +167,8 @@
   <h3>Data</h3>
   <p>Public documents from US, EU and global regulators and standard setters (SEC, CFTC, FinCEN, FDIC, ESMA,
      EUR-Lex, BIS, FSB, IOSCO and others). A curation step keeps financial regulators only, strips website
-     headers and footers, drops empty and non-English pages and fixes titles: 1,207 documents become 425.</p>
+     headers and footers, drops empty and non-English pages and fixes titles: 1,207 documents become 425. Two Canadian guidelines from
+     OSFI are added to them: E-23 (model risk management, effective 2027) and B-10 (third-party risk management).</p>
 
   <h3>Retrieval</h3>
   <p>Each question is searched two ways: by meaning (a local <code>bge-small</code> embedding model with a FAISS
@@ -285,6 +286,26 @@
      a CPU. Cutting it down to save time loses the gain, so it stays an evaluation option until a GPU or an
      LLM-based reranker is worth it.</p>
 
+  <h3>Canadian guidance: OSFI E-23 and B-10</h3>
+  <p>The source corpus had no Canadian documents, so OSFI's model risk guideline (E-23) and third-party risk
+     guideline (B-10) were added from OSFI's own web pages. Each page is parsed by its headings, so a passage keeps
+     its place in the guideline (for example "A. Overview &gt; A.4 Key Terms"); navigation, the table of contents
+     and footnote markers are dropped, and footnotes move to the end. Every passage shown carries the guideline's
+     title, OSFI as its author and a link to the original page.</p>
+  <p>Adding two documents does not mean re-embedding 10,000 passages: vectors are reused for every passage whose
+     text hasn't changed, so only the 50 new passages were embedded (11 seconds instead of about 50 minutes).</p>
+  <table>
+    <tr><th>17 new questions on E-23 and B-10 (chunks Bc)</th><th>Score</th></tr>
+    <tr><td>Right passage in the top 8 (16 answerable)</td><td>0.88</td></tr>
+    <tr><td>Right guideline found</td><td>1.00</td></tr>
+    <tr><td>Answer correct (Claude Haiku, graded by Claude Sonnet)</td><td>0.84</td></tr>
+    <tr><td>Supported by its passages / citations</td><td>1.00 / 1.00</td></tr>
+    <tr><td>Question about B-13 (named, but not in the corpus) answered "not answered"</td><td>yes</td></tr>
+  </table>
+  <p>All three shortfalls come from retrieval: in two, the right passage ranked 9th or 10th behind other E-23
+     passages, and the assistant said it couldn't find the answer rather than guess; in the third, it gave two of
+     three points and said the third wasn't in its passages. The scores on the earlier question sets didn't change.</p>
+
   <h3>A second vector store: pgvector next to FAISS</h3>
   <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
      three index types (exact, HNSW, IVF). It returns the same retrieval scores as FAISS. HNSW finds 99.85% of the
@@ -294,7 +315,7 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>Canadian documents (OSFI); the evaluation results
+    <tr><th>Phase 2, rest</th><td>Passages ranked just below the top 8; the evaluation results
         as a dashboard in the page; RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
