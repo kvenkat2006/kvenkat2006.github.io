@@ -173,7 +173,7 @@
   <h3>Retrieval</h3>
   <p>Each question is searched two ways: by meaning (a local <code>bge-small</code> embedding model with a FAISS
      HNSW index) and by keywords (BM25). The two ranked lists are merged with reciprocal rank fusion, and the top
-     8 passages go to the model. Vector stores sit behind one interface, so pgvector can replace FAISS without
+     10 passages go to the model (8 until the test below). Vector stores sit behind one interface, so pgvector can replace FAISS without
      touching the rest.</p>
 
   <h3>Generation</h3>
@@ -306,6 +306,21 @@
      passages, and the assistant said it couldn't find the answer rather than guess; in the third, it gave two of
      three points and said the third wasn't in its passages. The scores on the earlier question sets didn't change.</p>
 
+  <h3>Ten passages instead of eight</h3>
+  <p>Most of the remaining misses had the right passage ranked 9th or 10th, just outside what the model saw. The
+     saved search results already hold each question's ranks, so the effect of giving the model more passages could
+     be measured before paying for any answers:</p>
+  <table>
+    <tr><th>Right passage among those given to the model</th><th>OSFI (16)</th><th>Hand-written (33)</th><th>Generated (200)</th></tr>
+    <tr><td>8 passages</td><td>0.88</td><td>0.91</td><td>0.93</td></tr>
+    <tr><td>10 passages</td><td><strong>1.00</strong></td><td><strong>0.97</strong></td><td><strong>0.945</strong></td></tr>
+    <tr><td>12 passages</td><td>1.00</td><td>0.97</td><td>0.955</td></tr>
+  </table>
+  <p>Ten captures most of the gain, so 10 was tested against 8 on all 251 questions (Claude Haiku answering, Claude
+     Sonnet grading). Correctness rose from 0.948 to <strong>0.966</strong> (95% interval 0.0 to +3.8 points), and on
+     the OSFI questions from 0.84 to 0.94. Faithfulness and citation accuracy showed no clear difference. The price
+     is 23% more text per question and about 0.1 seconds. <strong>The demo now gives the model 10 passages.</strong></p>
+
   <h3>A second vector store: pgvector next to FAISS</h3>
   <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
      three index types (exact, HNSW, IVF). It returns the same retrieval scores as FAISS. HNSW finds 99.85% of the
@@ -315,7 +330,7 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>Passages ranked just below the top 8; the evaluation results
+    <tr><th>Phase 2, rest</th><td>The remaining retrieval misses (look-alike reports, dates); the evaluation results
         as a dashboard in the page; RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
