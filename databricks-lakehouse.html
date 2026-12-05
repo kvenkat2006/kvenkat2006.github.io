@@ -90,9 +90,10 @@
 
   <h2>Architecture</h2>
   <figure>
-    <img src="assets/databricks-lakehouse/target-architecture.png" alt="Architecture: a laptop with the Asset Bundle and reference files; a per-demo Hetzner server with Postgres, Debezium, a document replayer and Redpanda; Databricks with a volume, one pipeline from bronze to gold, AI enrichment, a job, a dashboard and Unity Catalog governance" loading="lazy">
-    <figcaption>Laptop, a source server that exists only during a demo, and Databricks. The Airflow box is written
-       (a DAG that starts the same job) but not part of the demo.</figcaption>
+    <a href="assets/databricks-lakehouse/architecture.png"><img src="assets/databricks-lakehouse/architecture.png" alt="Architecture as built: on the laptop the Asset Bundle, reference files and a demo-secrets script; on a per-demo Hetzner server Postgres, a change simulator, Debezium, a document replayer and Redpanda on port 9092 with TLS; in Databricks a volume, one pipeline from bronze to gold, an AI enrichment task, a job with a data-quality gate and repair run, a dashboard, a secret scope, personas and Unity Catalog governance; Airflow written but not run" loading="lazy"></a>
+    <figcaption>As built: the laptop, a source server that exists only during a demo, and Databricks. The Airflow box
+       is written (a DAG that starts the same job) but not run; the Claude / Gemini comparison is optional and not
+       built.</figcaption>
   </figure>
 
   <h3>Data</h3>
