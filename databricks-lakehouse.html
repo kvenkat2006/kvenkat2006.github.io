@@ -65,6 +65,8 @@
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
   <p><span class="tag">Phases 1–4 built</span><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p>For the data in depth (each source, what the demo server does to it, and why every transformation is built the
+     way it is), read the <a href="databricks-lakehouse-data.html">data guide</a>.</p>
 
   <h2>What it shows</h2>
   <ul>
@@ -106,6 +108,11 @@
      the same proportions, each obligation linked to real documents), 40 fictional owners, and three months of
      control-test results. The corpus's 68 inconsistent topic tags are mapped to 12 domains; the mapping lives once, in
      code, and reaches Databricks as a reference file.</p>
+  <figure>
+    <a href="assets/databricks-lakehouse/data-flow.png"><img src="assets/databricks-lakehouse/data-flow.png" alt="Data flow from the laptop and the demo server into Databricks bronze, silver and gold tables, AI enrichment, governance and the dashboard" loading="lazy"></a>
+    <figcaption>The data's path from source to dashboard. The <a href="databricks-lakehouse-data.html">data guide</a>
+       walks through it step by step.</figcaption>
+  </figure>
 
   <h3>Sources: a server that exists only during a demo</h3>
   <p>A small cloud server is created for each demo and deleted after it. It runs Postgres with the register, a
@@ -190,7 +197,7 @@
   </table>
 
   <h2>What comes next</h2>
-  <p>A short video of a demo run, and a final pass on the design document.</p>
+  <p>A short video of a demo run.</p>
 
   <footer>
     <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>

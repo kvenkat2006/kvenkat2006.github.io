@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data guide · Databricks Regulatory Lakehouse · Dheefinity Showcase</title>
+<meta name="description" content="The data in the Databricks Regulatory Lakehouse: sources, the demo server, and why each bronze, silver and gold transformation is built the way it is.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a;
+    --border: #e2e2dc; --accent: #1f5f8b; --tag: #eef3f7;
+    --box: #e6eff7; --box-line: #8fb0cc; --data: #fbf2d9; --data-line: #c9a94f; --ext: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1d1d1d; --text: #ececea; --muted: #a3a39e;
+      --border: #2e2e2c; --accent: #7fb3d9; --tag: #1f2a33;
+      --box: #1d2a36; --box-line: #4d6f8c; --data: #2f2a1b; --data-line: #8a7535; --ext: #232321;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }  /* every rem below scales from this */
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 1rem/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 48px 32px 72px; }
+  nav a { font-size: .95rem; }
+  h1 { font-size: 2.3rem; margin: 16px 0 6px; }
+  .lead { color: var(--muted); max-width: 1120px; margin: 0 0 10px; font-size: 1.08rem; }
+  h2 { font-size: 1.55rem; margin: 52px 0 12px; }
+  h3 { font-size: 1.2rem; margin: 28px 0 8px; }
+  p, li { max-width: 1120px; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
+         padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
+               background: #fff; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .shots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { fill: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .diagram .small { fill: var(--muted); font-size: 11px; }
+  .diagram .zone { fill: var(--muted); font-size: 12px; font-weight: 600; }
+  .diagram .b { fill: var(--box); stroke: var(--box-line); }
+  .diagram .d { fill: var(--data); stroke: var(--data-line); }
+  .diagram .e { fill: var(--ext); stroke: var(--muted); stroke-dasharray: 4 3; }
+  .diagram .ln { stroke: var(--muted); fill: none; stroke-width: 1.3; }
+  .diagram .dash { stroke-dasharray: 4 3; }
+  .diagram marker path { fill: var(--muted); }
+  table { border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  h1, h2, h3 { line-height: 1.25; }
+  @media (max-width: 600px) { html { font-size: 17px; } .wrap { padding: 32px 18px 56px; } h1 { font-size: 2rem; } }
+  footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+  code { font: .88em/1.4 Consolas, "SFMono-Regular", Menlo, monospace; background: var(--tag); padding: 1px 4px; border-radius: 4px; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; overflow-x: auto; max-width: 1120px; }
+  pre code { background: none; padding: 0; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 40px 0 0; }
+  .tbl { overflow-x: auto; max-width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="databricks-lakehouse.html">← Databricks Regulatory Lakehouse</a> · <a href="./">All projects</a></nav>
+
+  <h1>Data guide: from source to dashboard</h1>
+<p><em>What data the Regulatory Lakehouse ingests, where it comes from, what happens to it on the demo server and in
+Databricks, and why each transformation is built the way it is. Written 2026-12-06 against the code as built.</em></p>
+<hr />
+<h2>1. What the pipeline is for</h2>
+<p>A regulatory-change team at a financial firm lives between two moving things:</p>
+<ul>
+<li><strong>the rules</strong>: regulators keep publishing notices, guidance, final rules and standards;</li>
+<li><strong>its own obligations register</strong>: the list of things the firm must do because of those rules, each with an owner,
+  a status, a risk rating and a due date, and each tied to the documents it comes from.</li>
+</ul>
+<p>An <strong>obligation</strong> is one concrete thing a rule requires the firm to do, written as work someone can own and finish.
+A rule such as "report swap trades within one business day" becomes obligations like "Swap data reporting
+reconciliation (daily)", owned by Trading Operations and due by a date. Each one is not started, in progress,
+implemented or waived. A <strong>control test</strong> checks that an implemented obligation actually works.</p>
+<p>The team asks the same questions every week:</p>
+<ol>
+<li><strong>What changed?</strong> Which new documents arrived, and what moved in our register (status, owner, risk, deadline)?</li>
+<li><strong>What does it touch?</strong> Which of our obligations are linked to the new documents?</li>
+<li><strong>Who owns it, and what is overdue?</strong> Which teams carry open and overdue work, and how are control tests going?</li>
+</ol>
+<p>The pipeline brings the three kinds of data together in one governed place and answers those questions on a
+dashboard. A US, EU or global regulator desk sees only its own regulators, and personal data stays masked.</p>
+<p>It also has a second purpose: it is a portfolio project showing how a Databricks data platform is built. So each
+source uses a different ingestion pattern (files, database change data capture, streaming), and the design favours
+showing a technique properly over taking a shortcut.</p>
+<h2>2. The whole path at a glance</h2>
+<figure><a href="assets/databricks-lakehouse/data-flow.png"><img src="assets/databricks-lakehouse/data-flow.png" alt="Data flow: on the laptop the public corpus feeds a seed generator that writes reference files; on the demo server a change simulator updates Postgres, Debezium publishes the changes and a replayer sends documents to Redpanda; in Databricks files arrive through a volume and Auto Loader and Kafka through a job task into bronze, then silver (reference data, seed snapshot, AUTO CDC SCD 1 and 2, the register gold reads, documents with Change Data Feed) and gold tables, with AI enrichment, governance and the dashboard" loading="lazy"></a><figcaption>Solid arrows carry data; dashed ones are build-time or governance steps.</figcaption></figure>
+
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Real or synthetic</th>
+<th>Where it starts</th>
+<th>How it reaches Databricks</th>
+<th>Lands in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Regulatory documents</td>
+<td><strong>Public</strong></td>
+<td>Corpus file, baked into the sources image</td>
+<td>Replayer → Redpanda → <code>ingest_kafka</code> job task</td>
+<td><code>bronze.kafka_events</code></td>
+</tr>
+<tr>
+<td>Obligations register</td>
+<td><strong>Synthetic</strong></td>
+<td>Postgres on the demo server</td>
+<td>Debezium CDC → Redpanda → <code>ingest_kafka</code></td>
+<td><code>bronze.kafka_events</code></td>
+</tr>
+<tr>
+<td>Reference files</td>
+<td>Public facts + synthetic tests</td>
+<td>Laptop (<code>data/</code>)</td>
+<td><code>upload_samples.py</code> → UC volume → Auto Loader</td>
+<td><code>bronze.files_*</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2>3. The source data</h2>
+<h3>3.1 Regulatory documents (public)</h3>
+<p>The documents are P1's curated corpus (<code>demo_corpus.jsonl</code>, also used by the GenAI regulatory assistant): <strong>425
+public documents</strong> from 12 publishing sources, covering <strong>15 regulators</strong> in three jurisdictions.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Jurisdiction</th>
+<th>Documents</th>
+<th>Regulators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>US</td>
+<td>317</td>
+<td>SEC, CFTC, FinCEN, FDIC, Federal Reserve, Treasury, NCUA, CFPB, PBGC</td>
+</tr>
+<tr>
+<td>EU</td>
+<td>52</td>
+<td>ESMA, ECB (Banking Supervision), EU (EUR-Lex)</td>
+</tr>
+<tr>
+<td>Global</td>
+<td>56</td>
+<td>Basel Committee, FSB, IOSCO</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each document is one JSON line:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doc_id</code></td>
+<td>Stable id from the source (e.g. a Federal Register number)</td>
+</tr>
+<tr>
+<td><code>source_id</code></td>
+<td>The publishing source: <code>federal_register</code>, <code>cftc</code>, <code>fincen</code>, <code>esma</code>, <code>eur_lex</code>, <code>bis_bcbs</code>, …</td>
+</tr>
+<tr>
+<td><code>issuing_body</code></td>
+<td>The agency. Matters for the Federal Register, which publishes for many agencies</td>
+</tr>
+<tr>
+<td><code>doc_type</code></td>
+<td><code>notice</code> (193), <code>guidance</code> (135), <code>final_rule</code> (35), <code>standard</code> (29), <code>proposed_rule</code>, <code>consultation</code>, <code>unknown</code></td>
+</tr>
+<tr>
+<td><code>regulatory_domain</code></td>
+<td>The source's own topic tags: <strong>68 different raw strings</strong>, inconsistent across sources ("AML", "BSA", "Anti-Money Laundering")</td>
+</tr>
+<tr>
+<td><code>published_at</code>, <code>effective_date</code></td>
+<td>Dates; most documents are from 2026 (343), the oldest from 2007</td>
+</tr>
+<tr>
+<td><code>title</code>, <code>url</code>, <code>text</code></td>
+<td>Full text; median about 7,500 characters, the longest over a million</td>
+</tr>
+<tr>
+<td><code>content_hash</code></td>
+<td>Hash of the content, so a re-sent but unchanged document can be recognised</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why this corpus:</strong> it's real regulatory text, which makes the AI summaries and the "what changed" story credible,
+and it's public, which Free Edition's terms require (Databricks may use workspace data for training).</p>
+<h3>3.2 Obligations register (synthetic, matched to the corpus)</h3>
+<p>The register is the firm's own system of record. Here it's generated by <code>sources/seed/generate.py</code> with a fixed seed
+(42), so the same corpus always gives byte-identical files. All people are fictional, and emails use the reserved
+<code>example.com</code> domain.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table (Postgres schema <code>compliance</code>)</th>
+<th>Rows</th>
+<th>Columns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>owner</code></td>
+<td>40</td>
+<td><code>owner_id</code>, <code>name</code> (fictional), <code>team</code> (8 teams such as Legal, Market Risk, AML / Financial Intelligence), <code>email</code></td>
+</tr>
+<tr>
+<td><code>obligation</code></td>
+<td>300</td>
+<td><code>obligation_id</code> (<code>OBL-0001</code>…), <code>title</code>, <code>regulator_id</code>, <code>domain_id</code>, <code>owner_id</code>, <code>status</code>, <code>risk_rating</code>, <code>created_at</code>, <code>due_date</code></td>
+</tr>
+<tr>
+<td><code>obligation_doc_link</code></td>
+<td>567</td>
+<td><code>obligation_id</code>, <code>doc_id</code>: which documents each obligation implements</td>
+</tr>
+</tbody>
+</table></div>
+<p>How it's generated, and why:</p>
+<ul>
+<li><strong>Obligations follow the corpus.</strong> Each obligation is drawn from a (regulator, domain) pair, with probability
+  proportional to how many documents that pair has. So the register talks about the same regulators and topics as the
+  documents, in the same proportions.</li>
+<li><strong>Each obligation links to 1–3 real documents of its own regulator and domain.</strong> So when a document arrives, the
+  impact join finds obligations that really belong to it, not random matches.</li>
+<li><strong>A believable status mix:</strong> 20% not started, 35% in progress, 40% implemented, 5% waived. Open work is due
+  between about 5 months ago and 14 months ahead, so roughly a quarter of it is overdue. Risk is 25% High, 50% Medium,
+  25% Low.</li>
+<li><strong>Titles come from templates per domain</strong> ("SEC: Best-execution review for equity orders (monthly)").</li>
+<li><strong>"Today" is fixed at 1 December 2026</strong> (<code>AS_OF</code>), and the same date is passed to the pipeline (<code>as_of_date</code>), so
+  "overdue" means the same thing on any day the demo runs.</li>
+</ul>
+<h3>3.3 Reference files (laptop → UC volume)</h3>
+<p>Small files in <code>data/samples/</code> and <code>data/seed/</code>, uploaded by <code>scripts/upload_samples.py</code> into the volume
+<code>ref.landing</code>, one folder per kind:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+<th>Why it's a file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>regulators.csv</code></td>
+<td>15 regulators: id, name, jurisdiction, website, document count</td>
+<td>Reference data changes rarely; a file is how it usually arrives</td>
+</tr>
+<tr>
+<td><code>domains.json</code></td>
+<td>12 canonical domains, each with the raw corpus tags it covers (68 → 12)</td>
+<td>The tag clean-up rules travel as data, not code</td>
+</tr>
+<tr>
+<td><code>regulator_sources.csv</code></td>
+<td>Which <code>source_id</code> (and Federal Register agency) is which regulator, plus each regulator's main domain</td>
+<td>Same rules as the Python generator, so Databricks classifies documents exactly as the seed did</td>
+</tr>
+<tr>
+<td><code>control_tests_2026-09/10/11.csv</code></td>
+<td>Monthly control-test results: 410 tests; <code>pass</code> / <code>fail</code> / <code>exception</code>, tester, notes</td>
+<td>A monthly file drop is the classic Auto Loader case; also the target of the data-quality gate</td>
+</tr>
+<tr>
+<td><code>obligations.csv</code>, <code>owners.csv</code>, <code>obligation_doc_link.csv</code></td>
+<td>The register's seed as files</td>
+<td>A <strong>fallback</strong>: before any demo server has run, the dashboard still has a register</td>
+</tr>
+</tbody>
+</table></div>
+<p>The control tests are built to tell a story: about 60% of active obligations are tested each month, and the pass rate
+improves month by month (weights 72 → 76 → 80%), so the dashboard shows remediation working.</p>
+<hr />
+<h2>4. On the demo server</h2>
+<p><code>demo up regulake</code> (showcase repo) creates a Hetzner server that lives only for the demo. Every server starts from the
+same seed, so each demo begins in a known state.</p>
+<h3>4.1 Postgres and the change simulator</h3>
+<p>Postgres starts with the three register tables, loaded from the seed CSVs at first boot. Every table has
+<code>REPLICA IDENTITY FULL</code>, so an update or delete carries the whole old row in the change stream, not only the key.</p>
+<p>The <strong>change simulator</strong> makes one plausible change every 20 seconds, as a real GRC (governance, risk and
+compliance) system would:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Weight</th>
+<th>What happens in Postgres</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Advance status</td>
+<td>40</td>
+<td><code>not_started</code> → <code>in_progress</code> → <code>implemented</code></td>
+</tr>
+<tr>
+<td>Extend due date</td>
+<td>20</td>
+<td>Deadline moves out 30–90 days</td>
+</tr>
+<tr>
+<td>Reassign owner</td>
+<td>15</td>
+<td>Another owner takes it</td>
+</tr>
+<tr>
+<td>Change risk</td>
+<td>10</td>
+<td>High / Medium / Low</td>
+</tr>
+<tr>
+<td>Add obligation</td>
+<td>10</td>
+<td>A new <code>OBL-nnnn</code> for an existing regulator and domain ("New requirement under review")</td>
+</tr>
+<tr>
+<td>Waive</td>
+<td>3</td>
+<td>An open obligation becomes <code>waived</code></td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>2</td>
+<td>The obligation goes, and its document links with it (<code>ON DELETE CASCADE</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Changes pick open obligations while there are any, because that's where work happens.</p>
+<h3>4.2 Debezium: database changes become events</h3>
+<p>Debezium (Kafka Connect, PostgreSQL connector, <code>pgoutput</code>) reads Postgres's write-ahead log and publishes one event
+per row change to Redpanda:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>From table</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cdc.compliance.obligation</code></td>
+<td><code>obligation</code></td>
+</tr>
+<tr>
+<td><code>cdc.compliance.owner</code></td>
+<td><code>owner</code></td>
+</tr>
+<tr>
+<td><code>cdc.compliance.obligation_doc_link</code></td>
+<td><code>obligation_doc_link</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>It first sends a <strong>snapshot</strong> of every existing row (<code>op: "r"</code>), then each change as it happens. An event looks like
+this (values shortened; illustrative):</p>
+<pre><code class="language-json">{
+  &quot;before&quot;: {&quot;obligation_id&quot;: &quot;OBL-0042&quot;, &quot;status&quot;: &quot;in_progress&quot;, &quot;due_date&quot;: 20790, &quot;...&quot;: &quot;...&quot;},
+  &quot;after&quot;:  {&quot;obligation_id&quot;: &quot;OBL-0042&quot;, &quot;status&quot;: &quot;implemented&quot;, &quot;due_date&quot;: 20790, &quot;...&quot;: &quot;...&quot;},
+  &quot;op&quot;: &quot;u&quot;,
+  &quot;source&quot;: {&quot;ts_ms&quot;: 1764930000000, &quot;lsn&quot;: 27183456, &quot;...&quot;: &quot;...&quot;}
+}
+</code></pre>
+<ul>
+<li><code>op</code>: <code>r</code> snapshot row, <code>c</code> insert, <code>u</code> update, <code>d</code> delete (only <code>before</code> is set).</li>
+<li>Dates arrive as <strong>days since 1970-01-01</strong>, and timestamps as ISO strings. Silver converts them back.</li>
+<li><code>source.ts_ms</code> (when the change happened) and <code>source.lsn</code> (its position in the log) give the order.</li>
+<li>The JSON is sent without embedded schemas (<code>schemas.enable=false</code>), so messages stay small. Silver declares the
+  schema instead.</li>
+</ul>
+<h3>4.3 The document replayer: documents "being published"</h3>
+<p>The replayer sends the corpus to topics named <code>regulatory.raw.&lt;source_id&gt;</code>, oldest first:</p>
+<ul>
+<li><strong>All but the newest 20 at once</strong> (the history), then <strong>one of the newest 20 every 60 s</strong>, so during a demo
+  you can watch new rules arrive.</li>
+<li>Each message carries the document's metadata and text, plus <code>replayed_at</code>, <code>text_chars</code> and <code>text_truncated</code>.
+  Text is cut at 500 KB (4 documents are longer) to stay under Kafka's usual 1 MB message limit, and the repeated
+  <code>sections</code> field is dropped.</li>
+</ul>
+<h3>4.4 Redpanda: the only door</h3>
+<p>Redpanda is the Kafka broker. Inside the server, services use port 9093 with no login. Toward the internet there is
+<strong>only port 9092, with TLS and a SCRAM login</strong>: the certificate is the server's own Let's Encrypt certificate, and
+the password is generated fresh at every <code>demo up</code>. Postgres and Kafka Connect are never exposed.</p>
+<p><strong>Why Debezium and Redpanda, and not a Databricks connector:</strong> Lakeflow Connect's database connectors need classic
+compute, which Free Edition doesn't have. Debezium is also what many firms run in practice, so the pattern carries
+over.</p>
+<p>A first demo run delivers roughly 1,330 messages: the 907-row snapshot of the register, the 425 documents and the
+first simulator changes.</p>
+<hr />
+<h2>5. Into Databricks: bronze</h2>
+<p>Bronze keeps data <strong>as it arrived</strong>, append-only, plus where and when it came from. Nothing is cleaned here, so any
+silver result can be rebuilt and audited.</p>
+<h3>5.1 Files: Auto Loader</h3>
+<p>Seven streaming tables, <code>bronze.files_*</code>, one per landing folder (<code>STREAM read_files</code>), each with <code>_source_file</code> and
+<code>_ingested_at</code>. Auto Loader remembers which files it has read, so a new monthly file is picked up on the next update,
+and an old one is never loaded twice.</p>
+<h3>5.2 Kafka: a job task, not the pipeline</h3>
+<p>The first job task, <code>ingest_kafka</code>, reads every <code>cdc.compliance.*</code> and <code>regulatory.raw.*</code> topic with Structured
+Streaming (<code>availableNow</code>: read what's there, then stop) and appends raw messages to <strong><code>bronze.kafka_events</code></strong>:
+<code>topic</code>, <code>key</code>, <code>value</code> (the JSON as text), <code>partition</code>, <code>offset</code>, <code>kafka_timestamp</code>, <code>ingested_at</code>, <code>source_host</code>.</p>
+<p>Three design choices here:</p>
+<ul>
+<li><strong>Why a job task:</strong> the demo server exists only during a demo. A pipeline with a Kafka source would fail on every
+  update while the broker is gone. Landing Kafka in a Delta table keeps the pipeline independent of the source: with
+  <code>sources_mode=files</code> the task only makes sure the table exists.</li>
+<li><strong>Why <code>source_host</code> on every row:</strong> each demo server is a <strong>new source system</strong>. Its Kafka offsets and Postgres log
+  positions start from zero again. Recording the host lets silver tell servers apart.</li>
+<li><strong>Why a checkpoint per host:</strong> a checkpoint remembers offsets. Offsets from yesterday's server mean nothing for
+  today's, so each host gets its own checkpoint folder.</li>
+</ul>
+<p>Credentials come from the secret scope <code>regulake-kafka-&lt;target&gt;</code>, filled per demo by <code>scripts/demo_secrets.py</code>. They
+never appear in code, job parameters or logs.</p>
+<h3>5.3 The gate before the pipeline: <code>dq_check</code></h3>
+<p>In parallel with <code>ingest_kafka</code>, the <code>dq_check</code> task reads the control-test files in the landing volume and checks
+them: the expected columns, a known result, a valid obligation id, a valid date, a test id, and no duplicate test ids. Every finding goes
+to <code>gold.dq_results</code>. Any finding fails the run, and the pipeline doesn't start.</p>
+<p><strong>Why before, not after:</strong> bronze is append-only. Once Auto Loader has taken a bad row, removing it means rewriting
+history. Stopping the file at the door, quarantining it and <strong>repairing</strong> the run (only the failed task and what
+depends on it rerun) is cheaper and is a real operating pattern.</p>
+<hr />
+<h2>6. Silver: clean, typed, with history</h2>
+<p>All of the following is one Lakeflow declarative pipeline in SQL, <code>regulake_pipeline</code>. Silver turns raw rows into
+typed, validated tables, with one row per business key, and keeps history where it matters.</p>
+<h3>6.1 Reference data</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Transformation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>regulators</code></td>
+<td>Typed columns; <strong>expectation</strong>: jurisdiction must be US, EU or Global (else the row is dropped)</td>
+<td>Every report groups by regulator and jurisdiction, and row-level security keys on it</td>
+</tr>
+<tr>
+<td><code>domains</code></td>
+<td>As loaded: id, label, raw tags</td>
+<td>The tag → domain map used by documents</td>
+</tr>
+<tr>
+<td><code>regulator_sources</code></td>
+<td>Empty <code>issuing_body</code> → NULL; newest file wins per key; expectation: has a regulator</td>
+<td>Classifies documents with the same rules as the generator</td>
+</tr>
+<tr>
+<td><code>control_tests</code></td>
+<td>Date typed; expectations: known result, has an obligation (else dropped)</td>
+<td>Second line of defence after the gate; drop counts appear in the pipeline event log</td>
+</tr>
+</tbody>
+</table></div>
+<h3>6.2 The register from change data capture</h3>
+<p>Each topic's JSON is parsed against a declared schema, Debezium's day numbers are turned back into dates, and the
+events are applied with <strong><code>AUTO CDC</code></strong>:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Type</th>
+<th>Key</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>obligations_current</code></td>
+<td><strong>SCD 1</strong></td>
+<td><code>obligation_id</code></td>
+<td>The latest state of each obligation; a delete removes the row</td>
+</tr>
+<tr>
+<td><code>obligations_history</code></td>
+<td><strong>SCD 2</strong></td>
+<td><code>obligation_id</code></td>
+<td>Every version, with <code>__START_AT</code> / <code>__END_AT</code>; a delete closes the last version</td>
+</tr>
+<tr>
+<td><code>owners_current</code></td>
+<td>SCD 1</td>
+<td><code>owner_id</code></td>
+<td>Latest owner details</td>
+</tr>
+<tr>
+<td><code>doc_links_current</code></td>
+<td>SCD 1</td>
+<td>(<code>obligation_id</code>, <code>doc_id</code>)</td>
+<td>Current links; a link that disappears is deleted</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why it's built this way:</p>
+<ul>
+<li><strong>SCD 1 and SCD 2 from the same stream.</strong> The dashboard needs the current state (SCD 1), and "what changed"
+  needs every version (SCD 2). <code>AUTO CDC</code> handles out-of-order and repeated events, which hand-written MERGE logic
+  usually gets wrong.</li>
+<li><strong>Ordering by <code>(ts_ms, lsn)</code>, event time first.</strong> Within one server, log position orders changes exactly. A new
+  server's log positions start low again, so ordering by <code>lsn</code> alone would make yesterday's events look newer than
+  today's. Event time first makes a later demo's snapshot correctly override an earlier demo's state.</li>
+<li><strong><code>TRACK HISTORY ON * EXCEPT (updated_at, source_host)</code>.</strong> A new SCD 2 version opens only when a business field
+  changes. A touched timestamp, or the same row re-sent by a new server's snapshot, doesn't create a fake change.</li>
+<li><strong>Deletes are applied</strong> (<code>APPLY AS DELETE WHEN op = 'd'</code>), because a removed obligation must leave the current
+  register. In SCD 2 it stays visible as a closed version.</li>
+</ul>
+<h3>6.3 The register that gold reads: one answer from two sources</h3>
+<p><code>silver.obligations</code>, <code>silver.owners</code> and <code>silver.obligation_doc_links</code> hide where the register came from:</p>
+<ul>
+<li><strong>after a demo has run:</strong> the CDC state, <strong>only rows last seen on the latest demo server</strong>;</li>
+<li><strong>before any demo:</strong> the seed snapshot files.</li>
+</ul>
+<p>The column <code>register_source</code> (<code>cdc</code> or <code>snapshot</code>) says which one is in use.</p>
+<p><strong>Why "latest server only":</strong> every demo restarts from the seed. If the simulator added <code>OBL-0301</code> during Monday's
+demo, that obligation doesn't exist in Tuesday's Postgres. Keeping only the latest server's rows makes silver
+match the current source exactly.</p>
+<p><strong>Why a snapshot fallback:</strong> the project must work, and the dashboard must make sense, when no demo server has ever
+run (for example right after deploying a new target).</p>
+<p>Expectations on <code>obligations</code> drop rows with an unknown status, an unknown risk or no due date.</p>
+<p><strong><code>silver.owners</code> is masked on write:</strong> it never stores the raw email, only <code>***@example.com</code> (<code>email_redacted</code>) and
+a SHA-256 hash (<code>email_sha256</code>) for joins. Names stay, but they're masked on read by a policy (§8).</p>
+<h3>6.4 Documents</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Transformation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>documents</code></td>
+<td>JSON parsed; <code>AUTO CDC</code> <strong>SCD 1</strong> by <code>doc_id</code>, ordered by (<code>replayed_at</code>, offset); <strong>Change Data Feed on</strong>; warning-level expectations (text longer than 200 characters, URL starts with http)</td>
+<td>Every demo replays the whole corpus, so one row per document with the latest copy winning. Change Data Feed lets the AI step read only new or changed documents. The rules warn rather than drop: an odd document is still worth seeing</td>
+</tr>
+<tr>
+<td><code>document_domains</code></td>
+<td>Regulator from <code>regulator_sources</code> (the Federal Register by agency); raw tags → canonical domains through <code>domains</code>; no known tag → the regulator's main domain. One row per document and domain</td>
+<td>Normalises 68 messy tags to 12 domains with the same rules as the seed, so documents and obligations meet on the same keys. Documents from an unknown source are left out</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2>7. Gold: answers for the dashboard</h2>
+<p>Gold tables are built for reading: one question per table, with no personal data. Owners appear only as their
+<strong>team</strong>.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Grain</th>
+<th>Answers</th>
+<th>Built from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>obligation_overview</code></td>
+<td>One row per obligation</td>
+<td>What is open, overdue (and by how many days), high risk; latest control-test result</td>
+<td>obligations + regulators + domains + owners' team + latest test</td>
+</tr>
+<tr>
+<td><code>control_test_results</code></td>
+<td>One row per test</td>
+<td>Pass rate by month, team, regulator and risk</td>
+<td>control_tests + obligations</td>
+</tr>
+<tr>
+<td><code>weekly_changes</code></td>
+<td>Week × regulator × domain</td>
+<td>How many new documents arrived, and where</td>
+<td>document_domains + regulators + domains</td>
+</tr>
+<tr>
+<td><code>register_changes</code></td>
+<td>One row per <strong>changed field</strong></td>
+<td>What moved in the register: status, risk, owner or due date (old → new), plus added and deleted obligations</td>
+<td><code>obligations_history</code> (SCD 2)</td>
+</tr>
+<tr>
+<td><code>doc_obligation_impact</code></td>
+<td>Document × linked obligation</td>
+<td>Which documents touch which obligations, with each obligation's current state</td>
+<td>links + documents + obligation_overview</td>
+</tr>
+<tr>
+<td><code>dq_results</code></td>
+<td>One row per finding</td>
+<td>What the gate stopped, and why</td>
+<td>written by <code>dq_check</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Two of these need a closer look.</p>
+<p><strong><code>register_changes</code></strong> turns SCD 2 versions into a change log. For each obligation, it compares every version with
+the one before (<code>lag()</code> over <code>__START_AT</code>), and emits one row per field that differs. Added obligations are versions
+with no predecessor that aren't in the seed. Deleted obligations are closed versions with nothing after them.</p>
+<p>One rule matters: <strong>a version whose predecessor came from another demo server is not a change.</strong> It's that server's
+fresh start from the seed. Without this rule, every new demo would report hundreds of "changes" that only undo the
+previous demo's simulator work. The flag <code>in_latest_demo</code> lets the dashboard show only the current demo.</p>
+<p><strong><code>doc_obligation_impact</code></strong> joins through the register's own links, not "same domain". A domain-only match would
+pair every document with every obligation in its domain; the links make every hit meaningful.</p>
+<p><strong>"Overdue" uses the fixed date</strong> (<code>as_of_date</code> = 2026-12-01 from the pipeline configuration), consistent with the
+synthetic data.</p>
+<hr />
+<h2>8. After the pipeline</h2>
+<h3>8.1 AI enrichment (<code>ai_enrich</code>)</h3>
+<p>After each refresh, a job task enriches <strong>only new or changed documents</strong>, with Databricks' built-in AI Functions:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Output column</th>
+<th>Function</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>summary</code></td>
+<td><code>ai_summarize(body, 30)</code></td>
+<td>Title + first 6,000 characters</td>
+</tr>
+<tr>
+<td><code>ai_domain</code></td>
+<td><code>ai_classify(body, &lt;the 12 domain labels&gt;)</code></td>
+<td>Same</td>
+</tr>
+<tr>
+<td><code>obligation</code>, <code>deadline</code>, <code>affected_entity</code></td>
+<td><code>ai_extract(body, [...])</code></td>
+<td>Same</td>
+</tr>
+</tbody>
+</table></div>
+<p>How it stays incremental and cheap:</p>
+<ul>
+<li>It reads <code>table_changes()</code> on <code>silver.documents</code> from its last watermark, kept in <code>silver.ai_enrich_state</code>.</li>
+<li>It skips a document whose <code>content_hash</code> is already enriched: every demo replays the corpus, but unchanged text
+  isn't sent again.</li>
+<li>It sends at most <code>ai_max_docs</code> per run (default 40), <strong>documents linked to open obligations first</strong>, then the
+  newest. The watermark moves only once everything changed is done.</li>
+<li>Results are written with one <code>MERGE</code> into <code>silver.document_enrichment</code>. The view <code>gold.doc_impact_briefing</code> adds
+  them to the impact table: a view, because enrichment runs after the pipeline.</li>
+</ul>
+<p><strong>Why built-in functions and a cap:</strong> Free Edition has no Claude or Gemini endpoints and has daily usage limits.
+Summaries are model output, and the dashboard says to check them against the source.</p>
+<h3>8.2 Governance (<code>apply_governance</code>)</h3>
+<p>After every refresh, <code>src/governance/governance.sql</code> is applied again. It's idempotent, so a table that a full
+refresh recreated gets its rules back.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>On</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row filter <code>sees_regulator(regulator_id)</code></td>
+<td><code>silver.obligations</code> and five gold tables</td>
+<td>A desk sees only its jurisdiction's regulators; engineers and analysts see all</td>
+</tr>
+<tr>
+<td>ABAC policy <code>mask_pii</code></td>
+<td>Every column tagged <code>regulake_pii</code> in silver and bronze</td>
+<td>Names become <code>***</code>; an email keeps only its domain; engineers see values</td>
+</tr>
+<tr>
+<td>Masking on write</td>
+<td><code>silver.owners</code></td>
+<td>The raw email is never stored there</td>
+</tr>
+</tbody>
+</table></div>
+<p>The pipeline itself runs as an engineer, because it reads through filters and masks as its run-as user. A filtered
+run-as user would write a filtered gold.</p>
+<hr />
+<h2>9. Over time: what the data looks like before, during and after a demo</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Moment</th>
+<th><code>register_source</code></th>
+<th>Documents</th>
+<th>Register changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Just deployed, files mode only</td>
+<td><code>snapshot</code> (300 seed obligations)</td>
+<td>none (they only come over Kafka)</td>
+<td>none</td>
+</tr>
+<tr>
+<td>First Kafka run of a demo</td>
+<td><code>cdc</code></td>
+<td>the history plus the newest documents released so far</td>
+<td>the simulator's changes so far</td>
+</tr>
+<tr>
+<td>Second run, minutes later</td>
+<td><code>cdc</code></td>
+<td>plus the documents released since</td>
+<td>plus newer changes; SCD 2 grows</td>
+</tr>
+<tr>
+<td>After <code>demo down</code></td>
+<td><code>cdc</code> (the last server's state stays)</td>
+<td>stay (tables persist)</td>
+<td>stay; <code>in_latest_demo</code> still marks the last demo</td>
+</tr>
+<tr>
+<td>Next demo's first run</td>
+<td><code>cdc</code>, new server</td>
+<td>the replay matches existing <code>doc_id</code>s: same rows, no duplicates</td>
+<td>the new server's seed snapshot is a fresh start, not a change; new changes follow</td>
+</tr>
+</tbody>
+</table></div>
+<p>Databricks keeps everything between demos at no cost. Only the source server comes and goes.</p>
+<hr />
+<h2>10. Design choices in one table</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kafka landed by a job task</td>
+<td>The pipeline must run while no demo server exists</td>
+</tr>
+<tr>
+<td><code>source_host</code> on every Kafka row, a checkpoint per host</td>
+<td>Each demo server is a new source whose offsets and log positions restart</td>
+</tr>
+<tr>
+<td>CDC ordered by (event time, log position)</td>
+<td>Log positions alone would let an old server's events override a new one's</td>
+</tr>
+<tr>
+<td>SCD 1 and SCD 2 from one stream, via <code>AUTO CDC</code></td>
+<td>Current state for reporting, every version for change analysis; handles out-of-order events</td>
+</tr>
+<tr>
+<td>History tracked on business fields only</td>
+<td>No fake versions from timestamps or a re-sent snapshot</td>
+</tr>
+<tr>
+<td>Silver register = latest server, else seed snapshot</td>
+<td>Matches the real source; works before the first demo</td>
+</tr>
+<tr>
+<td>A change log built from SCD 2, ignoring cross-server steps</td>
+<td>A new demo's reset is not a business change</td>
+</tr>
+<tr>
+<td>Impact through the register's links</td>
+<td>Every hit means something</td>
+</tr>
+<tr>
+<td>Quality gate before the pipeline</td>
+<td>Bronze is append-only; stop bad files at the door, then repair the run</td>
+</tr>
+<tr>
+<td>Tag mapping as reference files</td>
+<td>Same classification in Python (seed) and SQL (pipeline), changeable without code</td>
+</tr>
+<tr>
+<td>Change Data Feed on documents, watermark and cap for AI</td>
+<td>Enrich only what changed, within Free Edition's limits</td>
+</tr>
+<tr>
+<td>Fixed "today"</td>
+<td>The synthetic story is the same on any day</td>
+</tr>
+<tr>
+<td>Masking on write for email, on read for names</td>
+<td>Shows both techniques on different columns</td>
+</tr>
+<tr>
+<td>Public documents, synthetic register</td>
+<td>Free Edition's terms; no real or client data</td>
+</tr>
+</tbody>
+</table></div>
+
+  <footer>
+    <a href="databricks-lakehouse.html">Databricks Regulatory Lakehouse</a> · <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>
+  </footer>
+</div>
+</body>
+</html>
