@@ -343,6 +343,31 @@
      wording, which is what keyword search rewards; a user who asks the same thing in other words needs the
      meaning-based half. A set of rephrased questions would settle it.</p>
 
+  <h3>The same questions, in other words</h3>
+  <p>So the questions were asked again in other words. Claude Sonnet rewrote each one the way an analyst who
+     hadn't read the document would ask it: names such as OSFI, E-23 or FinCEN kept, everything else said
+     differently, nothing added. It saw the passage's wording only as words to avoid. A first trial also showed it
+     the reference answer, and it slipped hints into the questions ("are smaller banks exempt?"), so that was taken
+     out. 245 of the 251 rewrites passed the checks. On average 34% of a question's words appeared in its source
+     passage before, 15% after. Each rewritten question is compared with its original.</p>
+  <table>
+    <tr><th>Search</th><th>Right passage in the top 8</th><th>Answers correct (10 passages)</th></tr>
+    <tr><td>Keywords only</td><td>95.1% → 78.6% (−16.5 points)</td><td>96.7% → 86.0% (−10.7)</td></tr>
+    <tr><td>Meaning only</td><td>89.3% → 81.1% (−8.2)</td><td>not run</td></tr>
+    <tr><td>Hybrid (the demo)</td><td>92.2% → 84.8% (−7.4)</td><td>96.5% → 89.9% (−6.6)</td></tr>
+  </table>
+  <p>Keyword search loses about twice as much as the others. On the rephrased questions <strong>hybrid answers
+     correctly more often than keywords only: +3.9 points, 95% interval +1.0 to +7.2</strong>, and it cites the
+     passage holding the answer more often (+6.2 points). The tie on the original questions came from their wording.
+     Hybrid search stays, now with evidence behind it.</p>
+  <p>All three lose ground, though: a user who doesn't phrase things like the document should expect about 90%
+     correct answers, not 96%. The rewriter avoided the passage's words on purpose, so this is a hard case; real
+     questions fall somewhere between the two sets. The result is also in the app's evaluation view.</p>
+  <figure>
+    <img src="assets/regulatory-assistant/rephrased-questions.png" alt="The evaluation view's section 'The same questions in other words': a table of the right passage in the top 8 and answers correct, original versus rephrased, for keywords only, meaning only and hybrid search, with three example questions and their rewrites" loading="lazy">
+    <figcaption>The same comparison in the app, with three of the rewritten questions.</figcaption>
+  </figure>
+
   <h3>A second vector store: pgvector next to FAISS</h3>
   <p>The vector store sits behind one interface, so Postgres with pgvector was added beside FAISS, with the same
      three index types (exact, HNSW, IVF). It returns the same retrieval scores as FAISS. HNSW finds 99.85% of the
@@ -352,8 +377,8 @@
 
   <h2>What comes next</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>Rephrased questions, to test what keyword search can't; the remaining retrieval
-        misses (look-alike reports, dates); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
+    <tr><th>Phase 2, rest</th><td>The remaining retrieval misses (look-alike reports, dates, and questions asked in
+        other words); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
     <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
         (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
     <tr><th>Phase 4</th><td>Agent traces in the page, final design documents, a short
