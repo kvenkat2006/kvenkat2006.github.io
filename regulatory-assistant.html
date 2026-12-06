@@ -66,7 +66,7 @@
   <p class="lead">Ask a question about financial regulation and get an answer that cites the passages it rests
      on, or a plain "not answered" when the documents don't cover it. Built to show how a production RAG system
      is put together, measured and run.</p>
-  <p><span class="tag">Phase 1 built</span><span class="tag">Phase 2 in progress</span><span class="tag">Public data only</span></p>
+  <p><span class="tag">Phase 1 built</span><span class="tag">Phase 2 in progress</span><span class="tag">Phase 3 built</span><span class="tag">Public data only</span></p>
 
   <h2>What it does</h2>
   <ul>
@@ -378,12 +378,96 @@
      makes searches restricted to a small source much faster than FAISS's search-then-filter. The demo keeps FAISS,
      because it needs no database server.</p>
 
+  <h2>Phase 3: the same tools for any agent</h2>
+  <p>The assistant's search is now a set of tools that any agent can use, through the Model Context Protocol
+     (MCP). Two agents built with different frameworks use the same tools, and a Compare view shows them next to
+     plain RAG on the same question.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Three kinds of client use one MCP server: Claude Desktop or Claude Code over stdio, the LangGraph agent in-process or over HTTP, the Google ADK agent over HTTP. The MCP server's six read-only tools search the same indexes as the assistant.">
+      <defs>
+        <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+      <text class="zone" x="15" y="24">Clients</text>
+      <rect class="e" x="15" y="40" width="240" height="60" rx="8"/>
+      <text x="135" y="66" text-anchor="middle" font-weight="600" font-size="13">Claude Desktop · Claude Code</text>
+      <text class="small" x="135" y="84" text-anchor="middle">a person asks; Claude picks the tools</text>
+      <rect class="b" x="15" y="120" width="240" height="60" rx="8"/>
+      <text x="135" y="146" text-anchor="middle" font-weight="600" font-size="13">LangGraph agent</text>
+      <text class="small" x="135" y="164" text-anchor="middle">fixed graph: plan · search · grade · refine</text>
+      <rect class="b" x="15" y="200" width="240" height="60" rx="8"/>
+      <text x="135" y="226" text-anchor="middle" font-weight="600" font-size="13">Google ADK agent</text>
+      <text class="small" x="135" y="244" text-anchor="middle">the model chooses its tool calls</text>
+
+      <text class="zone" x="345" y="24">MCP server · six read-only tools</text>
+      <rect class="b" x="345" y="40" width="290" height="220" rx="8"/>
+      <text x="490" y="70" text-anchor="middle" font-weight="600" font-size="13">search_regulations</text>
+      <text class="small" x="490" y="88" text-anchor="middle">hybrid, meaning or keyword search, with filters</text>
+      <text x="490" y="116" text-anchor="middle" font-size="13">get_passage · get_document</text>
+      <text class="small" x="490" y="134" text-anchor="middle">read around a hit, or a whole document</text>
+      <text x="490" y="162" text-anchor="middle" font-size="13">find_documents · list_sources</text>
+      <text class="small" x="490" y="180" text-anchor="middle">from "E-23" to a document; valid filter values</text>
+      <text x="490" y="208" text-anchor="middle" font-size="13">answer_with_citations</text>
+      <text class="small" x="490" y="226" text-anchor="middle">retrieval only by default: the client's model answers</text>
+
+      <rect class="d" x="715" y="110" width="170" height="80" rx="8"/>
+      <text x="800" y="144" text-anchor="middle" font-weight="600" font-size="13">Indexes</text>
+      <text class="small" x="800" y="162" text-anchor="middle">same as the assistant</text>
+
+      <path class="ln" d="M255,70 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="62" text-anchor="middle">stdio</text>
+      <path class="ln" d="M255,150 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="142" text-anchor="middle">in-process</text>
+      <path class="ln" d="M255,230 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="222" text-anchor="middle">HTTP</text>
+      <path class="ln" d="M635,150 H713" marker-end="url(#arr3)"/>
+    </svg>
+  </div>
+
+  <h3>An MCP server</h3>
+  <p>Six read-only tools over the same indexes as the assistant: search with the assistant's filters, read a
+     passage with its neighbours or a whole document page by page, find a document by title or issuer, list the
+     sources and the filter values they accept, and an answer tool. Each returns structured JSON with a published
+     schema. It runs locally over stdio, so Claude Desktop or Claude Code can use it, and inside the demo server over
+     HTTPS, behind the demo's access code and a check of the host name it is called by. The answer tool only
+     retrieves unless the server is told otherwise: the calling agent's own model writes the answer, so the server
+     never spends on a model by itself.</p>
+
+  <h3>Two agents, two frameworks, one set of tools</h3>
+  <table>
+    <tr><th></th><th>Plain RAG</th><th>LangGraph agent</th><th>Google ADK agent</th></tr>
+    <tr><th>Who decides the steps</th><td>The code: one search, one answer</td><td>The code: a fixed graph</td>
+        <td>The model</td></tr>
+    <tr><th>Search queries</th><td>The question as typed</td><td>1–3 queries the model writes, plus a
+        jurisdiction or regulator filter when the question implies one</td><td>Whatever the model asks for</td></tr>
+    <tr><th>Checks its results</th><td>No</td><td>Yes: grades which passages help, searches again for what is
+        missing (at most 3 searches)</td><td>If the model decides to (at most 4 searches)</td></tr>
+    <tr><th>Model calls per question</th><td>1</td><td>At most 7</td><td>At most 8</td></tr>
+    <tr><th>Citations</th><td colspan="3">Checked the same way: a citation to a passage the model was not given is
+        removed and reported.</td></tr>
+  </table>
+  <p>The LangGraph agent is the designed workflow: predictable cost, every step visible, easy to compare. The ADK
+     agent is the model-driven loop: more flexible, less predictable. Either runs on Claude or Gemini: LangGraph through the
+     assistant's own language-model layer, ADK through its own model classes. LangSmith tracing can be switched on for the LangGraph agent.</p>
+
+  <h3>Compare, in the app</h3>
+  <p>A Compare tab sends one question to all three at once and fills each column as its answer arrives: the
+     answer with clickable citations, every step (tool calls with their queries and filters, the grader's verdicts,
+     model calls with their tokens) and the total time and tokens. It shows where the approaches differ: for "what
+     does OSFI expect when validating AI models?", plain RAG's single search ranks an IOSCO toolkit above OSFI's own
+     guideline, while the same search filtered to Canada (a filter the LangGraph agent's planner can add) returns
+     E-23's own passages first.</p>
+  <p><strong>Not measured yet:</strong> both agents and the Compare view are tested with scripted models, which
+     exercise every step without calling a paid model. Running them with real models on the evaluation questions,
+     and scoring correctness, time and cost against plain RAG, is the next step.</p>
+
   <h2>What comes next</h2>
   <table>
     <tr><th>Phase 2, rest</th><td>The remaining retrieval misses (look-alike reports, dates, and questions asked in
         other words); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
-    <tr><th>Phase 3</th><td>An MCP server exposing search and cited answers as tools, used by a LangGraph agent
-        (traced in LangSmith) and a Google ADK agent: the same tools, two agent frameworks.</td></tr>
+    <tr><th>Phase 3, rest</th><td>Both agents and plain RAG with real models on the evaluation questions:
+        correctness, time and cost side by side; LangSmith traces of the LangGraph agent.</td></tr>
     <tr><th>Phase 4</th><td>Agent traces in the page, final design documents, a short
         video.</td></tr>
   </table>
