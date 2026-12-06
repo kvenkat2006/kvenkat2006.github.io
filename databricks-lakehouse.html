@@ -31,6 +31,7 @@
   p, li { max-width: 1120px; }
   .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
          padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  a.tag { text-decoration: none; }
   figure { margin: 18px 0; }
   figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
                background: #fff; }
@@ -64,7 +65,7 @@
   <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
-  <p><span class="tag">Phases 1–4 built</span><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p><a class="tag" href="#phases">Phases 1–4 built</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
   <p>For the data in depth (each source, what the demo server does to it, and why every transformation is built the
      way it is), read the <a href="databricks-lakehouse-data.html">data guide</a>.</p>
 
@@ -194,6 +195,22 @@
     <tr><td>One active pipeline per type, 5 concurrent tasks</td><td>One pipeline for all layers; a narrow job graph.</td></tr>
     <tr><td>Daily compute limits</td><td>AI enrichment only on changed documents, capped per run.</td></tr>
     <tr><td>Data may be used for training</td><td>Public documents and synthetic data only.</td></tr>
+  </table>
+
+  <h2 id="phases">How it was built: four phases</h2>
+  <p>The project was built in slices. Phase 1 takes the simplest data all the way from source to dashboard, so
+     every stage works end to end before any of it gets deep; each later phase adds one layer of depth to that working
+     whole.</p>
+  <table>
+    <tr><th>Phase</th><th>What it added</th><th>Status</th></tr>
+    <tr><td>1 · Thin slice</td><td>Reference files and control tests through a volume and one pipeline (bronze,
+        silver, gold) to a small dashboard, all deployed from code. The register arrives as a file snapshot.</td><td>Built</td></tr>
+    <tr><td>2 · Live sources</td><td>The demo server: Postgres with change data capture, the document stream,
+        Kafka into bronze, SCD type 1 and 2, and the "What changed" tables.</td><td>Built; first demo run done</td></tr>
+    <tr><td>3 · Jobs and AI</td><td>The job with its data-quality gate and repair run, and AI enrichment over Change
+        Data Feed. An Airflow DAG that starts the same job is written but not run.</td><td>Built</td></tr>
+    <tr><td>4 · Governance and polish</td><td>Personas, row filters, attribute-based masking, masking on write,
+        lineage; final design documents and this page; a short video.</td><td>Built; video to come</td></tr>
   </table>
 
   <h2>What comes next</h2>
