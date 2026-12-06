@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-label="Three kinds of client use one MCP server: Claude Desktop or Claude Code over stdio, the LangGraph agent in-process or over HTTP, the Google ADK agent over HTTP. The MCP server's six read-only tools search the same indexes as the assistant.">
+<style>
+  text { fill: #1d1d1b; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .small { fill: #5f5f5a; font-size: 11px; }
+  .zone { fill: #5f5f5a; font-size: 12px; font-weight: 600; }
+  .b { fill: #e6eff7; stroke: #8fb0cc; }
+  .d { fill: #fbf2d9; stroke: #c9a94f; }
+  .e { fill: #f1f1ee; stroke: #5f5f5a; stroke-dasharray: 4 3; }
+  .ln { stroke: #5f5f5a; fill: none; stroke-width: 1.3; }
+  .dash { stroke-dasharray: 4 3; }
+  marker path { fill: #5f5f5a; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+      <defs>
+        <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+      <text class="zone" x="15" y="24">Clients</text>
+      <rect class="e" x="15" y="40" width="240" height="60" rx="8"/>
+      <text x="135" y="66" text-anchor="middle" font-weight="600" font-size="13">Claude Desktop · Claude Code</text>
+      <text class="small" x="135" y="84" text-anchor="middle">a person asks; Claude picks the tools</text>
+      <rect class="b" x="15" y="120" width="240" height="60" rx="8"/>
+      <text x="135" y="146" text-anchor="middle" font-weight="600" font-size="13">LangGraph agent</text>
+      <text class="small" x="135" y="164" text-anchor="middle">fixed graph: plan · search · grade · refine</text>
+      <rect class="b" x="15" y="200" width="240" height="60" rx="8"/>
+      <text x="135" y="226" text-anchor="middle" font-weight="600" font-size="13">Google ADK agent</text>
+      <text class="small" x="135" y="244" text-anchor="middle">the model chooses its tool calls</text>
+
+      <text class="zone" x="345" y="24">MCP server · six read-only tools</text>
+      <rect class="b" x="345" y="40" width="290" height="220" rx="8"/>
+      <text x="490" y="70" text-anchor="middle" font-weight="600" font-size="13">search_regulations</text>
+      <text class="small" x="490" y="88" text-anchor="middle">hybrid, meaning or keyword search, with filters</text>
+      <text x="490" y="116" text-anchor="middle" font-size="13">get_passage · get_document</text>
+      <text class="small" x="490" y="134" text-anchor="middle">read around a hit, or a whole document</text>
+      <text x="490" y="162" text-anchor="middle" font-size="13">find_documents · list_sources</text>
+      <text class="small" x="490" y="180" text-anchor="middle">from "E-23" to a document; valid filter values</text>
+      <text x="490" y="208" text-anchor="middle" font-size="13">answer_with_citations</text>
+      <text class="small" x="490" y="226" text-anchor="middle">retrieval only by default: the client's model answers</text>
+
+      <rect class="d" x="715" y="110" width="170" height="80" rx="8"/>
+      <text x="800" y="144" text-anchor="middle" font-weight="600" font-size="13">Indexes</text>
+      <text class="small" x="800" y="162" text-anchor="middle">same as the assistant</text>
+
+      <path class="ln" d="M255,70 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="62" text-anchor="middle">stdio</text>
+      <path class="ln" d="M255,150 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="142" text-anchor="middle">in-process</text>
+      <path class="ln" d="M255,230 H343" marker-end="url(#arr3)"/>
+      <text class="small" x="299" y="222" text-anchor="middle">HTTP</text>
+      <path class="ln" d="M635,150 H713" marker-end="url(#arr3)"/>
+    </svg>

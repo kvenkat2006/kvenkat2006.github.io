@@ -52,6 +52,7 @@
   th { color: var(--muted); font-weight: 600; }
   a { color: var(--accent); }
   a.tag { text-decoration: none; }
+  figure a, .diagram a { cursor: zoom-in; display: block; }
   h1, h2, h3 { line-height: 1.25; }
   @media (max-width: 600px) { html { font-size: 17px; } .wrap { padding: 32px 18px 56px; } h1 { font-size: 2rem; } }
   footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
@@ -83,11 +84,11 @@
 
   <div class="shots">
     <figure>
-      <img src="assets/regulatory-assistant/answer-with-citations.png" alt="An answer about when a suspicious activity report must be filed, with numbered citations and the passages listed beside it" loading="lazy">
+      <a href="assets/regulatory-assistant/answer-with-citations.png" title="Open full size"><img src="assets/regulatory-assistant/answer-with-citations.png" alt="An answer about when a suspicious activity report must be filed, with numbered citations and the passages listed beside it" loading="lazy"></a>
       <figcaption>A cited answer. It also says which part of the question the passages leave open.</figcaption>
     </figure>
     <figure>
-      <img src="assets/regulatory-assistant/not-answered.png" alt="A question about OSFI Guideline E-23 marked as not answered, citing the one passage that only names it (taken before OSFI was added)" loading="lazy">
+      <a href="assets/regulatory-assistant/not-answered.png" title="Open full size"><img src="assets/regulatory-assistant/not-answered.png" alt="A question about OSFI Guideline E-23 marked as not answered, citing the one passage that only names it (taken before OSFI was added)" loading="lazy"></a>
       <figcaption>"Not answered": the corpus then only named this guideline in a reference list, and the assistant said so. OSFI's guidelines have since been added; B-13 now plays this role.</figcaption>
     </figure>
   </div>
@@ -113,7 +114,7 @@
   <h2>As built</h2>
   <p>A thin slice through every stage first (data, retrieval, model, API, page, deployment), then depth.</p>
   <div class="diagram">
-    <svg viewBox="0 0 900 480" role="img" aria-label="Phase 1 architecture: offline indexing on the laptop, and one container on a demo server that answers questions">
+    <a href="assets/regulatory-assistant/architecture-phase1.svg" title="Open full size"><svg viewBox="0 0 900 480" role="img" aria-label="Phase 1 architecture: offline indexing on the laptop, and one container on a demo server that answers questions">
       <defs>
         <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z"/>
@@ -183,7 +184,7 @@
       <path class="ln dash" d="M450,360 V403" marker-start="url(#arr)" marker-end="url(#arr)"/>
       <path class="ln" d="M195,330 H90 V252" marker-end="url(#arr)"/>
       <text class="small" x="98" y="320">answer + passages</text>
-    </svg>
+    </svg></a>
   </div>
 
   <h3>Data</h3>
@@ -350,7 +351,7 @@
      answers given with 8 and with 10 passages, each with its grade and the grader's reason. It is built from the
      saved evaluation runs, so opening it calls no model and costs nothing.</p>
   <figure>
-    <img src="assets/regulatory-assistant/evaluation-dashboard.png" alt="The evaluation view: five score tiles (correct 96.6%, faithful 96.6%, citations 96.0%, not found 2.4%, unanswerable declined 100%), a table per question set, and a dot plot of correctness for each configuration from chunks A with Gemini to Bc with 10 passages" loading="lazy">
+    <a href="assets/regulatory-assistant/evaluation-dashboard.png" title="Open full size"><img src="assets/regulatory-assistant/evaluation-dashboard.png" alt="The evaluation view: five score tiles (correct 96.6%, faithful 96.6%, citations 96.0%, not found 2.4%, unanswerable declined 100%), a table per question set, and a dot plot of correctness for each configuration from chunks A with Gemini to Bc with 10 passages" loading="lazy"></a>
     <figcaption>The evaluation view. Each dot is a configuration's correctness; the right-hand column says whether the
       change from the previous one is clear or within the noise.</figcaption>
   </figure>
@@ -386,7 +387,7 @@
      correct answers, not 96%. The rewriter avoided the passage's words on purpose, so this is a hard case; real
      questions fall somewhere between the two sets. The result is also in the app's evaluation view.</p>
   <figure>
-    <img src="assets/regulatory-assistant/rephrased-questions.png" alt="The evaluation view's section 'The same questions in other words': a table of the right passage in the top 8 and answers correct, original versus rephrased, for keywords only, meaning only and hybrid search, with three example questions and their rewrites" loading="lazy">
+    <a href="assets/regulatory-assistant/rephrased-questions.png" title="Open full size"><img src="assets/regulatory-assistant/rephrased-questions.png" alt="The evaluation view's section 'The same questions in other words': a table of the right passage in the top 8 and answers correct, original versus rephrased, for keywords only, meaning only and hybrid search, with three example questions and their rewrites" loading="lazy"></a>
     <figcaption>The same comparison in the app, with three of the rewritten questions.</figcaption>
   </figure>
 
@@ -402,7 +403,7 @@
      (MCP). Two agents built with different frameworks use the same tools, and a Compare view shows them next to
      plain RAG on the same question.</p>
   <div class="diagram">
-    <svg viewBox="0 0 900 300" role="img" aria-label="Three kinds of client use one MCP server: Claude Desktop or Claude Code over stdio, the LangGraph agent in-process or over HTTP, the Google ADK agent over HTTP. The MCP server's six read-only tools search the same indexes as the assistant.">
+    <a href="assets/regulatory-assistant/tools-and-agents.svg" title="Open full size"><svg viewBox="0 0 900 300" role="img" aria-label="Three kinds of client use one MCP server: Claude Desktop or Claude Code over stdio, the LangGraph agent in-process or over HTTP, the Google ADK agent over HTTP. The MCP server's six read-only tools search the same indexes as the assistant.">
       <defs>
         <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z"/>
@@ -441,7 +442,7 @@
       <path class="ln" d="M255,230 H343" marker-end="url(#arr3)"/>
       <text class="small" x="299" y="222" text-anchor="middle">HTTP</text>
       <path class="ln" d="M635,150 H713" marker-end="url(#arr3)"/>
-    </svg>
+    </svg></a>
   </div>
 
   <h3>An MCP server</h3>
@@ -492,7 +493,7 @@
   </table>
 
   <figure>
-    <img src="assets/regulatory-assistant/target-architecture.png" alt="Target architecture: offline chunking, embedding and indexing; online API, RAG pipeline, MCP server, LangGraph and Google ADK agents, LLM interface; external model providers" loading="lazy">
+    <a href="assets/regulatory-assistant/target-architecture.png" title="Open full size"><img src="assets/regulatory-assistant/target-architecture.png" alt="Target architecture: offline chunking, embedding and indexing; online API, RAG pipeline, MCP server, LangGraph and Google ADK agents, LLM interface; external model providers" loading="lazy"></a>
     <figcaption>Where it is going: the full design, with agents, MCP tools and evaluation.</figcaption>
   </figure>
 
