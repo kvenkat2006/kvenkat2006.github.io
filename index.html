@@ -18,19 +18,21 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 56px 16px 64px; }
-  header p { color: var(--muted); max-width: 640px; }
-  h1 { font-size: 2rem; margin: 0 0 8px; }
-  h2 { font-size: 1.1rem; margin: 40px 0 12px; color: var(--muted); font-weight: 600; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+         font: 18px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 64px 32px 72px; }
+  header p { color: var(--muted); max-width: 860px; }
+  h1 { font-size: 2.4rem; margin: 0 0 10px; }
+  h2 { font-size: 1.3rem; margin: 44px 0 14px; color: var(--muted); font-weight: 600; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
   .card h3 { margin: 0 0 6px; font-size: 1.1rem; }
   .card p { margin: 0 0 12px; color: var(--muted); font-size: .95rem; }
   .card ul { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: .9rem; }
   .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
          padding: 2px 10px; font-size: .8rem; }
   a { color: var(--accent); }
+  h1, h2, h3 { line-height: 1.25; }
+  @media (max-width: 600px) { .wrap { padding: 32px 18px 56px; } h1 { font-size: 2rem; } }
   footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
 </style>
 </head>
@@ -49,8 +51,8 @@
       <p>Cited answers over public financial regulations, with the engineering behind them made visible.</p>
       <ul>
         <li>Swappable RAG: FAISS and pgvector, HNSW / IVF, BM25 + dense with RRF</li>
-        <li>Evaluation matrix with RAGAS and DeepEval</li>
-        <li>MCP tools shared by LangGraph and Google ADK agents</li>
+        <li>Measured: retrieval matrix and judge-graded answers, also on reworded questions</li>
+        <li>MCP server built; LangGraph and Google ADK agents on its tools next</li>
         <li>Claude and Gemini behind one interface</li>
       </ul>
       <span class="tag">Phase 1 built</span> <span class="tag">Phase 2: evaluation</span> <a href="regulatory-assistant.html">How it's built →</a>
