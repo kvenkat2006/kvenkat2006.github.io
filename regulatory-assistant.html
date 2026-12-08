@@ -103,11 +103,11 @@
         fused into one ranking, cited answers from Claude, an API, a page and a demo server.</td><td>Built</td></tr>
     <tr><td>2 · Depth and measurement</td><td>A second way to cut passages, Gemini next to Claude, pgvector next to
         FAISS, question sets with known answers, retrieval scores and model-graded answers, fixes for the misses
-        found, and the evaluation view in the app.</td><td>Built; retrieval fixes continue; a RAGAS and DeepEval
-        cross-check of the grading is planned</td></tr>
+        found, and the evaluation view in the app.</td><td>Built. Not done yet: a RAGAS and DeepEval cross-check
+        of the grading, and API embedding models next to the local one</td></tr>
     <tr><td>3 · Tools and agents</td><td>An MCP server with the search tools, a LangGraph agent and a Google ADK agent
-        on those tools, and a Compare view next to plain RAG.</td><td>Built; the comparison with real models is
-        next</td></tr>
+        on those tools, and a Compare view next to plain RAG.</td><td>Built and on the demo server, tested with scripted
+        models; not yet measured with real models</td></tr>
     <tr><td>4 · Polish</td><td>Agent traces in the page, final design documents, a short video.</td><td>To come</td></tr>
   </table>
 
@@ -195,7 +195,7 @@
 
   <h3>Retrieval</h3>
   <p>Each question is searched two ways: by meaning (a local <code>bge-small</code> embedding model with a FAISS
-     HNSW index) and by keywords (BM25). The two ranked lists are merged with reciprocal rank fusion, and the top
+     HNSW index) and by keywords (BM25). The two ranked lists are merged with reciprocal rank fusion (k = 20, tuned below), and the top
      10 passages go to the model (8 until the test below). Vector stores sit behind one interface, so pgvector can replace FAISS without
      touching the rest.</p>
 
@@ -398,6 +398,20 @@
      makes searches restricted to a small source much faster than FAISS's search-then-filter. The demo keeps FAISS,
      because it needs no database server.</p>
 
+  <h3>Tuning the fusion</h3>
+  <p>With 10 passages, 47 of 492 answerable questions (the originals and their rewrites) still missed the passage
+     holding the answer. In 42 of them the right document was found but the passage ranked 11th to 20th or lower;
+     21 had it in the top 10 of one search, keywords or meaning, and lost it when the two lists were merged.
+     Reciprocal rank fusion scores a passage by 1 / (k + rank) in each list. The common default, k = 60, flattens
+     the difference between a first and a tenth place; a smaller k rewards a passage that one search ranks near
+     the top.</p>
+  <p>All candidates were compared on saved search results, so no model was called: k = 20 put the right passage in
+     the top 10 for 91.5% of questions instead of 90.4% (+1.0 point, 95% interval +0.2 to +2.0), fixing 5 questions
+     and breaking none, with the first-ranked passage slightly more often right as well. Adding a passage's
+     neighbours from the same document made it worse, and 12 passages instead of 10 helped more (+1.8 points) but
+     sends about 20% more text to the model each time. The demo now uses k = 20. Re-grading the answers with it is still
+     to do. The 26 misses that neither search finds need a better embedding model or a reranker.</p>
+
   <h2>Phase 3: the same tools for any agent</h2>
   <p>The assistant's search is now a set of tools that any agent can use, through the Model Context Protocol
      (MCP). Two agents built with different frameworks use the same tools, and a Compare view shows them next to
@@ -480,12 +494,13 @@
      E-23's own passages first.</p>
   <p><strong>Not measured yet:</strong> both agents and the Compare view are tested with scripted models, which
      exercise every step without calling a paid model. Running them with real models on the evaluation questions,
-     and scoring correctness, time and cost against plain RAG, is the next step.</p>
+     and scoring correctness, time and cost against plain RAG, is still to do.</p>
 
-  <h2>What comes next</h2>
+  <h2>Still to do</h2>
   <table>
-    <tr><th>Phase 2, rest</th><td>The remaining retrieval misses (look-alike reports, dates, and questions asked in
-        other words); RAGAS and DeepEval as a cross-check of the grading.</td></tr>
+    <tr><th>Phase 2, rest</th><td>The misses neither search finds (a better embedding model or a reranker) and
+        look-alike reports; API embedding models (Voyage, Gemini, OpenAI) in the retrieval matrix; RAGAS and DeepEval
+        as a cross-check of the grading; re-grading the answers after the fusion change.</td></tr>
     <tr><th>Phase 3, rest</th><td>Both agents and plain RAG with real models on the evaluation questions:
         correctness, time and cost side by side; LangSmith traces of the LangGraph agent.</td></tr>
     <tr><th>Phase 4</th><td>Agent traces in the page, final design documents, a short
