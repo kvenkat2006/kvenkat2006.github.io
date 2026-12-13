@@ -31,6 +31,7 @@
   p, li { max-width: 1120px; }
   .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
          padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  a.tag { text-decoration: none; }
   figure { margin: 18px 0; }
   figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
                background: #fff; }
@@ -88,8 +89,126 @@ implemented or waived. A <strong>control test</strong> checks that an implemente
 <li><strong>What does it touch?</strong> Which of our obligations are linked to the new documents?</li>
 <li><strong>Who owns it, and what is overdue?</strong> Which teams carry open and overdue work, and how are control tests going?</li>
 </ol>
-<p>The pipeline brings the three kinds of data together in one governed place and answers those questions on a
-dashboard. A US, EU or global regulator desk sees only its own regulators, and personal data stays masked.</p>
+<p>To answer them, the pipeline brings <strong>three kinds of data</strong> together. They are the three sources, not the three
+questions:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>What it is</th>
+<th>Arrives as</th>
+<th>Ingestion pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Regulatory documents</strong> (the rules)</td>
+<td>425 public notices, guidance, final rules and standards from 15 regulators</td>
+<td>One JSON message per document on the Kafka topics <code>regulatory.raw.*</code></td>
+<td>Streaming (Redpanda)</td>
+</tr>
+<tr>
+<td><strong>2. Obligations register</strong> (the firm's own record)</td>
+<td>300 obligations, their 40 owners, and 567 links saying which documents each obligation implements</td>
+<td>Debezium change events (JSON: before, after, operation) on <code>cdc.compliance.*</code>; seed CSV files as a fallback</td>
+<td>Database change data capture (Postgres)</td>
+</tr>
+<tr>
+<td><strong>3. Reference and operational files</strong></td>
+<td>15 regulators, the map from 68 raw topic tags to 12 domains, which source is which regulator, and monthly control-test results</td>
+<td>CSV and JSON files in a Unity Catalog volume</td>
+<td>Files (Auto Loader)</td>
+</tr>
+</tbody>
+</table></div>
+<p>So obligations sit in kind 2, the rules are kind 1, and control tests travel with the reference files in kind 3.
+Each question needs more than one kind:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Documents</th>
+<th>Register</th>
+<th>Files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What changed?</td>
+<td>new documents per week</td>
+<td>the register's history (old → new per field)</td>
+<td>regulators and domains, to group by</td>
+</tr>
+<tr>
+<td>What does it touch?</td>
+<td>the new documents</td>
+<td>the links and each obligation's state</td>
+<td></td>
+</tr>
+<tr>
+<td>Who owns it, and what is overdue?</td>
+<td></td>
+<td>obligations, owners' teams, due dates</td>
+<td>control-test results</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>How they are brought together.</strong> All three end up as <strong>Delta tables in one Unity Catalog catalog</strong> (<code>regulake</code>),
+whatever format they arrived in, and in the same three layers:</p>
+<ul>
+<li><strong>bronze</strong> keeps each source as it arrived: the files as streaming tables (<code>bronze.files_*</code>), and every Kafka
+  message, documents and change events alike, as raw JSON text in one table (<code>bronze.kafka_events</code>) (§5);</li>
+<li><strong>silver</strong> turns them into typed tables with one row per business key, and keeps history for the register (§6);</li>
+<li><strong>gold</strong> joins them into one table per question (§7).</li>
+</ul>
+<p>What makes the join work is a small set of <strong>shared keys</strong> that silver gives all three kinds:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Documents</th>
+<th>Register</th>
+<th>Files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doc_id</code></td>
+<td>each document</td>
+<td><code>obligation_doc_links</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>obligation_id</code></td>
+<td></td>
+<td>obligations, history, links</td>
+<td>control tests</td>
+</tr>
+<tr>
+<td><code>regulator_id</code> (and its jurisdiction)</td>
+<td>derived from the publishing source by <code>regulator_sources</code></td>
+<td>on each obligation</td>
+<td><code>regulators</code></td>
+</tr>
+<tr>
+<td><code>domain_id</code> (12 domains)</td>
+<td>derived from the raw tags by <code>domains</code></td>
+<td>on each obligation</td>
+<td><code>domains</code></td>
+</tr>
+<tr>
+<td><code>owner_id</code> → team</td>
+<td></td>
+<td>obligations, owners</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The register's links are the bridge between kind 1 and kind 2: a document touches an obligation only when the
+register says that obligation implements it. Regulator and domain put documents and obligations on the same axes
+for grouping and filtering. One place also means one set of rules, defined once in Unity Catalog: grants per
+persona, one row filter by jurisdiction on the register and the gold tables (a US, EU or global regulator desk sees
+only its own regulators), and one masking policy on every column tagged as personal data (§8). The dashboard reads only gold.</p>
 <p>It also has a second purpose: it is a portfolio project showing how a Databricks data platform is built. So each
 source uses a different ingestion pattern (files, database change data capture, streaming), and the design favours
 showing a technique properly over taking a shortcut.</p>
