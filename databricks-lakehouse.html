@@ -135,6 +135,12 @@
         register changes (one row per changed field, from SCD 2), and documents linked to obligations.</li>
   </ul>
   <figure>
+    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed four parsing views and seven bronze file tables; these feed AUTO CDC streaming tables for obligations, owners, links and documents and silver tables built from files; the combined silver register, owners, links and document domains feed five gold tables, ending in doc_obligation_impact" loading="lazy"></a>
+    <figcaption>Every flow of the pipeline: 34 datasets and 51 links, drawn from the pipeline's own event log (the
+       workspace shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views.
+       Click to enlarge.</figcaption>
+  </figure>
+  <figure>
     <a href="assets/databricks-lakehouse/dashboard.png"><img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The dashboard's Overview page: open, overdue and high-risk overdue obligations, control pass rate, and bar charts by regulator, team and risk, due quarter and test month" loading="lazy"></a>
     <figcaption>The Overview page, from the gold tables: open and overdue work by regulator and team, when it falls
        due, and control tests by month.</figcaption>
