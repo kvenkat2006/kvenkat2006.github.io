@@ -641,6 +641,11 @@ compute, which Free Edition doesn't have. Debezium is also what many firms run i
 over.</p>
 <p>A first demo run delivers roughly 1,330 messages: the 907-row snapshot of the register, the 425 documents and the
 first simulator changes.</p>
+<figure><a href="assets/databricks-lakehouse/redpanda-topics.png"><img src="assets/databricks-lakehouse/redpanda-topics.png" alt="Redpanda Console, Topics page: 15 topics with one partition each, three cdc.compliance topics and twelve regulatory.raw topics" loading="lazy"></a></figure>
+
+<p><em>Redpanda Console during a demo: 15 topics, one partition each. Three <code>cdc.compliance.*</code> topics carry the register's
+changes from Debezium; twelve <code>regulatory.raw.*</code> topics carry the documents, one per source. Kafka Connect's own
+<code>_connect_*</code> topics are hidden ("Show internal topics").</em></p>
 <hr />
 <h2>5. Into Databricks: bronze</h2>
 <p>Bronze keeps data <strong>as it arrived</strong>, append-only, plus where and when it came from. Nothing is cleaned here, so any
@@ -860,6 +865,79 @@ previous demo's simulator work. The flag <code>in_latest_demo</code> lets the da
 pair every document with every obligation in its domain; the links make every hit meaningful.</p>
 <p><strong>"Overdue" uses the fixed date</strong> (<code>as_of_date</code> = 2026-12-01 from the pipeline configuration), consistent with the
 synthetic data.</p>
+<h3>The dashboard: Regulatory change radar</h3>
+<p>The dashboard is the end of every path. It reads <strong>only gold</strong>, through seven SQL queries (datasets), and answers
+the team's three weekly questions from §1.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>Reads</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ds_obligations</code></td>
+<td><code>obligation_overview</code></td>
+<td>open, overdue and high-risk overdue counts; charts by regulator, team and risk, and by due quarter</td>
+</tr>
+<tr>
+<td><code>ds_tests</code></td>
+<td><code>control_test_results</code></td>
+<td>the pass rate of the latest month against the month before; results by month</td>
+</tr>
+<tr>
+<td><code>ds_overdue</code></td>
+<td><code>obligation_overview</code></td>
+<td>the table of overdue obligations, with days overdue and the latest test result</td>
+</tr>
+<tr>
+<td><code>ds_weekly</code></td>
+<td><code>weekly_changes</code></td>
+<td>new documents per week, by jurisdiction and by domain (the last 26 weeks of the corpus)</td>
+</tr>
+<tr>
+<td><code>ds_changes</code></td>
+<td><code>register_changes</code></td>
+<td>register changes in the latest demo (<code>in_latest_demo</code>)</td>
+</tr>
+<tr>
+<td><code>ds_impact</code></td>
+<td><code>doc_obligation_impact</code> + AI summaries</td>
+<td>documents linked to open obligations, with each document's summary</td>
+</tr>
+<tr>
+<td><code>ds_dq</code></td>
+<td><code>dq_results</code></td>
+<td>what the data-quality gate stopped, and why</td>
+</tr>
+</tbody>
+</table></div>
+<p>It has three pages:</p>
+<ul>
+<li><strong>Overview</strong>: "Who owns it, and what is overdue?" Four counters (open, overdue, high-risk overdue, control pass
+  rate), four bar charts and the overdue table.</li>
+<li><strong>What changed</strong>: "What changed?" and "What does it touch?" Counters for register changes and for open and overdue
+  obligations with linked documents, new documents per week, the register-change log, the linked documents with AI
+  summaries, and the data-quality gate.</li>
+<li><strong>Filters</strong>: jurisdiction, regulator, owner team and domain, each applied to every dataset that has the column, so
+  one choice filters both pages.</li>
+</ul>
+<p>Three things about how it behaves:</p>
+<ul>
+<li><strong>It runs as the viewer.</strong> Each query runs with the permissions of the person looking, so the row filters of §8.2
+  apply: a regulator desk sees only its own regulators' obligations, documents and tests, on every chart.</li>
+<li><strong>Derived values are computed in the queries.</strong> A chart can only sum, count or average a column, so flags such as
+  <code>open_flag</code> and <code>due_state</code> are computed in each dataset's SQL. The pass-rate counter is an example: the query
+  fills a <code>passed_latest_month</code> column only for the latest month, and the average of that column is the latest
+  month's pass rate.</li>
+<li><strong>Results are cached.</strong> The dashboard keeps the result of each query for a while. After a pipeline run, a page
+  opened earlier can show the previous run's numbers until you click <strong>Refresh</strong> (the circular arrow, top right).
+  During a demo the simulator keeps changing the register, so the open count moves from run to run.</li>
+</ul>
+<p>The dashboard is a file in the repo, deployed with the rest of the project; the same file reads the development
+tables in dev and the demo tables in demo.</p>
 <hr />
 <h2>8. After the pipeline</h2>
 <h3>8.1 AI enrichment (<code>ai_enrich</code>)</h3>
