@@ -82,7 +82,8 @@ Databricks, and why each transformation is built the way it is. Written 2026-12-
 <p>An <strong>obligation</strong> is one concrete thing a rule requires the firm to do, written as work someone can own and finish.
 A rule such as "report swap trades within one business day" becomes obligations like "Swap data reporting
 reconciliation (daily)", owned by Trading Operations and due by a date. Each one is not started, in progress,
-implemented or waived. A <strong>control test</strong> checks that an implemented obligation actually works.</p>
+implemented or waived. A <strong>control test</strong> checks that an implemented obligation actually works (more in
+3.3, "What a control test is").</p>
 <p>The team asks the same questions every week:</p>
 <ol>
 <li><strong>What changed?</strong> Which new documents arrived, and what moved in our register (status, owner, risk, deadline)?</li>
@@ -410,6 +411,121 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
 </table></div>
 <p>The control tests are built to tell a story: about 60% of active obligations are tested each month, and the pass rate
 improves month by month (weights 72 → 76 → 80%), so the dashboard shows remediation working.</p>
+<h4>What a control test is</h4>
+<p>Three ideas follow each other:</p>
+<ol>
+<li><strong>Obligation</strong>: something a regulation says the firm must do. Example (FinCEN): "Refresh customer due diligence
+   for correspondent banking clients."</li>
+<li><strong>Control</strong>: what the firm puts in place to meet it, usually a process, a system check or a sign-off. Example:
+   "every correspondent-banking client's file is reviewed every 12 months, and the compliance officer signs off."</li>
+<li><strong>Control test</strong>: someone later checks that the control really works. Example: a tester picks 25 client files
+   and checks that each was reviewed on time and signed off.</li>
+</ol>
+<p>Having a control on paper isn't enough: regulators and auditors ask "how do you know it works?", and the test is
+the evidence.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+<th>In the example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>pass</strong></td>
+<td>the control worked</td>
+<td>all 25 files reviewed on time and signed off</td>
+</tr>
+<tr>
+<td><strong>fail</strong></td>
+<td>the control didn't work as designed</td>
+<td>4 files overdue for review: real exposure</td>
+</tr>
+<tr>
+<td><strong>exception</strong></td>
+<td>can't tell, the evidence is incomplete</td>
+<td>sign-offs missing from the file, so the test can't conclude</td>
+</tr>
+</tbody>
+</table></div>
+<p>The tester must be <strong>independent</strong>: never the obligation's own owner, or people would grade their own work. A
+control can only be tested once it exists, so only obligations that are <code>in_progress</code> or <code>implemented</code> get tested.
+In real firms this is typically a second-line compliance or risk team, or internal audit, testing on a schedule;
+each failure leads to remediation and a retest.</p>
+<p>One row per test:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_id</code></td>
+<td><code>CT-&lt;yyyymm&gt;-&lt;seq&gt;</code></td>
+</tr>
+<tr>
+<td><code>obligation_id</code></td>
+<td>the obligation whose control was tested</td>
+</tr>
+<tr>
+<td><code>test_date</code></td>
+<td>a day in that month</td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td><code>pass</code>, <code>fail</code> ("Control did not operate as designed") or <code>exception</code> ("Evidence incomplete")</td>
+</tr>
+<tr>
+<td><code>tester_id</code></td>
+<td>an owner who is not the obligation's owner</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>the fixed note for fail and exception; empty for a pass</td>
+</tr>
+</tbody>
+</table></div>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Tests</th>
+<th>pass</th>
+<th>fail</th>
+<th>exception</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-09</td>
+<td>129</td>
+<td>98</td>
+<td>26</td>
+<td>5</td>
+</tr>
+<tr>
+<td>2026-10</td>
+<td>136</td>
+<td>102</td>
+<td>25</td>
+<td>9</td>
+</tr>
+<tr>
+<td>2026-11</td>
+<td>145</td>
+<td>121</td>
+<td>15</td>
+<td>9</td>
+</tr>
+</tbody>
+</table></div>
+<p>So the register answers "have we done what we must?"; the control tests answer "does what we did actually work?".
+An obligation can be implemented and still fail its test, which is the riskiest case. On the dashboard the pass
+rate (latest month against the month before) shows whether remediation is paying off, and the overdue table shows
+each obligation's latest result.</p>
 <hr />
 <h2>4. On the demo server</h2>
 <p><code>demo up regulake</code> (showcase repo) creates a Hetzner server that lives only for the demo. Every server starts from the
