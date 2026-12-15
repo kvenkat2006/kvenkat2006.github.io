@@ -133,6 +133,10 @@
         with Change Data Feed on.</li>
     <li><strong>Gold:</strong> obligations (open, overdue, latest control test), control tests, new documents per week,
         register changes (one row per changed field, from SCD 2), and documents linked to obligations.</li>
+    <li><strong>Written in SQL, by choice:</strong> a pipeline can also take Python files or notebooks, mixed with SQL
+        files. Python fits tables generated in a loop, logic that should be unit-tested, or existing DataFrame code.
+        Here every transformation is a select, a join or AUTO CDC, so SQL stays shorter; the parts that need Python
+        (reading Kafka, the quality gate, AI enrichment) run as job tasks around the pipeline.</li>
   </ul>
   <figure>
     <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed four parsing views and seven bronze file tables; these feed AUTO CDC streaming tables for obligations, owners, links and documents and silver tables built from files; the combined silver register, owners, links and document domains feed five gold tables, ending in doc_obligation_impact" loading="lazy"></a>
