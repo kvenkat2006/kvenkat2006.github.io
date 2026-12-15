@@ -1122,8 +1122,19 @@ run-as user would write a filtered gold.</p>
 <td>Public documents, synthetic register</td>
 <td>Free Edition's terms; no real or client data</td>
 </tr>
+<tr>
+<td>Pipeline written in SQL; Python in job tasks</td>
+<td>Every transformation is a select, a join or AUTO CDC, which SQL keeps short and readable; Kafka reading, the quality gate and AI enrichment need Python and run as job tasks around the pipeline</td>
+</tr>
 </tbody>
 </table></div>
+<p><strong>On the last row.</strong> A Lakeflow pipeline can be written in SQL, in Python, or both: each source file is one
+language, and a Python file can read tables a SQL file defines (and the other way round). Python declares the same
+objects with decorators (a table, a materialized view, a view, an AUTO CDC flow, data-quality expectations), and
+notebooks can be pipeline sources too; Scala and R cannot. Python is the better fit for tables generated in a loop
+(one per topic or file type), for logic that should be unit-tested, or for existing DataFrame code. None of that
+applies here, so every table in bronze, silver and gold is defined in SQL, and adding a Python file later would
+change nothing in the data.</p>
 
   <footer>
     <a href="databricks-lakehouse.html">Databricks Regulatory Lakehouse</a> · <a href="./">All projects</a> ·
