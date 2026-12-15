@@ -140,6 +140,26 @@
        workspace shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views.
        Click to enlarge.</figcaption>
   </figure>
+
+  <h3>Dashboard</h3>
+  <p>An AI/BI dashboard, "Regulatory change radar", reads only the gold tables through seven SQL queries and answers
+     the team's weekly questions.</p>
+  <ul>
+    <li><strong>Overview:</strong> who owns what, and what is overdue. Open, overdue and high-risk overdue counts, the
+        control-test pass rate against the month before, charts by regulator, team, risk and due quarter, and the
+        overdue obligations with their latest test result.</li>
+    <li><strong>What changed:</strong> new documents per week by jurisdiction and domain, the register's changes in the
+        latest demo, documents linked to open obligations with AI summaries, and what the data-quality gate stopped.</li>
+    <li><strong>Filters:</strong> jurisdiction, regulator, owner team and domain, each bound to every query that has the
+        column, so one choice filters both pages.</li>
+    <li><strong>Deployed from code:</strong> the dashboard is a JSON file in the bundle. Its queries use bare table
+        names and the bundle supplies the catalog and schema, so the same file serves development and demo.</li>
+    <li><strong>Runs as the viewer:</strong> each query runs with the permissions of the person looking, so the row
+        filters below apply on every chart.</li>
+    <li><strong>Logic in the queries:</strong> charts can only sum, count or average a column, so flags and the
+        month-on-month pass rate are computed in each query's SQL.</li>
+  </ul>
+  <p>The <a href="databricks-lakehouse-data.html">data guide</a> lists each query, the table it reads and what it shows.</p>
   <figure>
     <a href="assets/databricks-lakehouse/dashboard.png"><img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The dashboard's Overview page: open, overdue and high-risk overdue obligations, control pass rate, and bar charts by regulator, team and risk, due quarter and test month" loading="lazy"></a>
     <figcaption>The Overview page, from the gold tables: open and overdue work by regulator and team, when it falls
