@@ -1020,6 +1020,50 @@ refresh recreated gets its rules back.</p>
 </table></div>
 <p>The pipeline itself runs as an engineer, because it reads through filters and masks as its run-as user. A filtered
 run-as user would write a filtered gold.</p>
+<h4>The ABAC policy, and what <code>TO `account users`</code> means</h4>
+<pre><code class="language-sql">CREATE OR REPLACE POLICY mask_pii ON SCHEMA ${silver}   -- one policy per schema (silver, bronze)
+COLUMN MASK ${gov}.mask_pii                             -- what to apply: the mask function
+TO `account users`                                      -- to whose queries: everyone
+FOR TABLES MATCH COLUMNS has_tag('regulake_pii') AS c ON COLUMN c;   -- which columns: the tagged ones
+</code></pre>
+<p><code>account users</code> is a <strong>built-in group</strong> holding every user of the Databricks account; nobody maintains it, and a new
+user is in it automatically. So the mask function runs for <strong>every</strong> query on a tagged column: you, the test user,
+the pipeline, the dashboard. The exemption for engineers sits in the function itself: it returns the real value when
+<code>is_member('regulake_engineers')</code> is true, <code>***@&lt;domain&gt;</code> for an email and <code>***</code> for anything else.</p>
+<p>Why not write <code>TO ... EXCEPT regulake_engineers</code>? The persona groups are <strong>workspace groups</strong> (all that can be created
+on Free Edition), and Unity Catalog statements (<code>GRANT</code>, a policy's <code>TO</code> and <code>EXCEPT</code>) only name account-level
+principals; <code>is_member()</code> inside a function does see workspace groups. Hence the pattern: policy to everyone,
+decision in the function. Two consequences: everyone outside <code>regulake_engineers</code> is masked, admins and table owners
+included; and a group change takes a few minutes to reach SQL (about 4 minutes here), because <code>is_member()</code> answers
+from a cache.</p>
+<h4>Checking the masks yourself</h4>
+<p>As the owner you see every name and email in full, because you are in <code>regulake_engineers</code> (the pipeline runs as you
+and must read unmasked data). An unmasked result is not a broken mask. Two checks:</p>
+<p><strong>1. The mask is in place</strong> (as yourself):</p>
+<pre><code class="language-sql">SELECT schema_name, table_name, column_name, tag_value
+FROM regulake.information_schema.column_tags WHERE tag_name = 'regulake_pii';  -- name/email in bronze and silver
+SHOW POLICIES ON SCHEMA regulake.bronze;     -- mask_pii, COLUMN_MASK
+SELECT is_member('regulake_engineers');      -- true for you, so you see everything
+</code></pre>
+<p><strong>2. It masks for someone else.</strong> <code>scripts/setup_personas.py --persona ...</code> switches the <strong>test user</strong> (the
+workspace's second user), not you.</p>
+<p>The test user has no access to bronze by design, so for this check you grant one table to them, as yourself:</p>
+<pre><code class="language-sql">GRANT USE SCHEMA ON SCHEMA regulake.bronze TO `&lt;test user's email&gt;`;
+GRANT SELECT ON TABLE regulake.bronze.files_register_owners TO `&lt;test user's email&gt;`;
+</code></pre>
+<ol>
+<li>Give the test user the analysts persona (all rows, personal data masked) and wait about 4 minutes:
+   <code>uv run python scripts/setup_personas.py --persona analysts</code>.</li>
+<li>Run the two <code>GRANT</code> statements above.</li>
+<li>Sign in as the test user in a private browser window and run
+   <code>SELECT owner_id, name, team, email FROM regulake.bronze.files_register_owners LIMIT 5;</code>.
+   Expected: <code>name</code> = <code>***</code>, <code>email</code> = <code>***@example.com</code>; <code>owner_id</code> and <code>team</code> (not tagged) in full.</li>
+<li>Take the access back with the matching <code>REVOKE SELECT ...</code> and <code>REVOKE USE SCHEMA ...</code> statements.</li>
+</ol>
+<p>Quicker, with no extra grant: the test user can already read <code>silver.owners</code>, where <code>name</code> is masked by the silver
+policy and the email was redacted on write (<code>name = ***</code>, <code>email_redacted = ***@example.com</code>).</p>
+<p>Don't take yourself out of <code>regulake_engineers</code> to test: the pipeline runs as you, so a refresh meanwhile would build
+gold from filtered rows.</p>
 <hr />
 <h2>9. Over time: what the data looks like before, during and after a demo</h2>
 <div class="tbl"><table>
