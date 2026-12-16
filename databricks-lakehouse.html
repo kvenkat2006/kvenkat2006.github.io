@@ -139,10 +139,11 @@
         (reading Kafka, the quality gate, AI enrichment) run as job tasks around the pipeline.</li>
   </ul>
   <figure>
-    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed four parsing views and seven bronze file tables; these feed AUTO CDC streaming tables for obligations, owners, links and documents and silver tables built from files; the combined silver register, owners, links and document domains feed five gold tables, ending in doc_obligation_impact" loading="lazy"></a>
-    <figcaption>Every flow of the pipeline: 34 datasets and 51 links, drawn from the pipeline's own event log (the
-       workspace shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views.
-       Click to enlarge.</figcaption>
+    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed four parsing views and seven bronze file tables; these feed AUTO CDC streaming tables for obligations, owners, links and documents and silver tables built from files; the combined silver register, owners, links and document domains feed five gold tables, ending in doc_obligation_impact; dashed nodes outside the pipeline are the data-quality results and the AI enrichment tables and briefing view written by job tasks" loading="lazy"></a>
+    <figcaption>Every flow of the pipeline: its 34 datasets, drawn from the pipeline's own event log (the workspace
+       shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views. Dashed
+       grey: outside the pipeline, the inputs and what the job tasks write (data-quality results, AI enrichment and
+       the briefing view). Click to enlarge.</figcaption>
   </figure>
 
   <h3>Dashboard</h3>
