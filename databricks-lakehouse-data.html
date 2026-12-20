@@ -363,8 +363,30 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
 <td>567</td>
 <td><code>obligation_id</code>, <code>doc_id</code>: which documents each obligation implements</td>
 </tr>
+<tr>
+<td><code>control</code></td>
+<td>80</td>
+<td><code>control_id</code> (<code>CTL-0001</code>…), <code>name</code>, <code>control_type</code> (preventive / detective), <code>frequency</code>, <code>automated</code>, <code>owner_id</code>, <code>status</code> (active / retired)</td>
+</tr>
+<tr>
+<td><code>obligation_control</code></td>
+<td>376</td>
+<td><code>obligation_id</code>, <code>control_id</code>: which controls meet which obligation (many-to-many)</td>
+</tr>
+<tr>
+<td><code>issue</code></td>
+<td>89</td>
+<td><code>issue_id</code>, <code>obligation_id</code>, <code>control_id</code>, <code>test_id</code>, <code>severity</code>, <code>status</code> (open / remediating / closed / risk_accepted), <code>opened_at</code>, <code>target_date</code>, <code>closed_at</code>, <code>owner_id</code></td>
+</tr>
+<tr>
+<td><code>attestation</code></td>
+<td>558</td>
+<td><code>attestation_id</code>, <code>obligation_id</code>, <code>owner_id</code>, <code>period</code> (<code>2026-Q3</code>, <code>2026-Q4</code>), <code>status</code> (pending / attested / exception), <code>attested_at</code>, <code>evidence_file</code></td>
+</tr>
 </tbody>
 </table></div>
+<p>The last four are the <strong>compliance loop</strong> (phase 5). Their Databricks tables are in §6.5 and
+§7; until a demo server has sent them over Kafka, they come from the seed files.</p>
 <p>How it's generated, and why:</p>
 <ul>
 <li><strong>Obligations follow the corpus.</strong> Each obligation is drawn from a (regulator, domain) pair, with probability
@@ -376,6 +398,9 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
   between about 5 months ago and 14 months ahead, so roughly a quarter of it is overdue. Risk is 25% High, 50% Medium,
   25% Low.</li>
 <li><strong>Titles come from templates per domain</strong> ("SEC: Best-execution review for equity orders (monthly)").</li>
+<li><strong>The compliance loop has deliberate gaps</strong> (<code>sources/seed/loop.py</code>): about 8% of open obligations have no control;
+  every test that didn't pass has an issue, and some are past their target date; some sign-offs are late, pending or
+  exceptions; and four name an evidence file that was never stored. Only High-risk obligations need evidence.</li>
 <li><strong>"Today" is fixed at 1 December 2026</strong> (<code>AS_OF</code>), and the same date is passed to the pipeline (<code>as_of_date</code>), so
   "overdue" means the same thing on any day the demo runs.</li>
 </ul>
@@ -408,7 +433,7 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
 </tr>
 <tr>
 <td><code>control_tests_2026-09/10/11.csv</code></td>
-<td>Monthly control-test results: 410 tests; <code>pass</code> / <code>fail</code> / <code>exception</code>, tester, notes</td>
+<td>Monthly control-test results: 410 tests; the control tested, <code>pass</code> / <code>fail</code> / <code>exception</code>, tester, notes</td>
 <td>A monthly file drop is the classic Auto Loader case; also the target of the data-quality gate</td>
 </tr>
 <tr>
@@ -540,7 +565,7 @@ each obligation's latest result.</p>
 <p><code>demo up regulake</code> (showcase repo) creates a Hetzner server that lives only for the demo. Every server starts from the
 same seed, so each demo begins in a known state.</p>
 <h3>4.1 Postgres and the change simulator</h3>
-<p>Postgres starts with the three register tables, loaded from the seed CSVs at first boot. Every table has
+<p>Postgres starts with the seven register tables, loaded from the seed CSVs at first boot. Every table has
 <code>REPLICA IDENTITY FULL</code>, so an update or delete carries the whole old row in the change stream, not only the key.</p>
 <p>The <strong>change simulator</strong> makes one plausible change every 20 seconds, as a real GRC (governance, risk and
 compliance) system would:</p>
@@ -586,7 +611,32 @@ compliance) system would:</p>
 <tr>
 <td>Delete</td>
 <td>2</td>
-<td>The obligation goes, and its document links with it (<code>ON DELETE CASCADE</code>)</td>
+<td>The obligation goes, and its links, issues and attestations with it (<code>ON DELETE CASCADE</code>)</td>
+</tr>
+<tr>
+<td>Advance issue</td>
+<td>15</td>
+<td><code>open</code> → <code>remediating</code> → <code>closed</code></td>
+</tr>
+<tr>
+<td>Attest</td>
+<td>15</td>
+<td>An owner signs off a pending attestation (never a High-risk one: that needs an evidence file)</td>
+</tr>
+<tr>
+<td>Extend issue target</td>
+<td>5</td>
+<td>The fix is late: target date moves out 15–45 days</td>
+</tr>
+<tr>
+<td>Attestation exception</td>
+<td>2</td>
+<td>An owner can't confirm</td>
+</tr>
+<tr>
+<td>Retire control</td>
+<td>2</td>
+<td>May leave an obligation without an active control</td>
 </tr>
 </tbody>
 </table></div>
@@ -613,6 +663,10 @@ per row change to Redpanda:</p>
 <tr>
 <td><code>cdc.compliance.obligation_doc_link</code></td>
 <td><code>obligation_doc_link</code></td>
+</tr>
+<tr>
+<td><code>cdc.compliance.control</code>, <code>.obligation_control</code>, <code>.issue</code>, <code>.attestation</code></td>
+<td>the compliance loop tables</td>
 </tr>
 </tbody>
 </table></div>
@@ -652,7 +706,8 @@ over.</p>
 first simulator changes.</p>
 <figure><a href="assets/databricks-lakehouse/redpanda-topics.png"><img src="assets/databricks-lakehouse/redpanda-topics.png" alt="Redpanda Console, Topics page: 15 topics with one partition each, three cdc.compliance topics and twelve regulatory.raw topics" loading="lazy"></a></figure>
 
-<p><em>Redpanda Console during a demo: 15 topics, one partition each. Three <code>cdc.compliance.*</code> topics carry the register's
+<p><em>Redpanda Console during a demo before the compliance loop was added (there are four more <code>cdc.compliance.*</code> topics
+now): 15 topics, one partition each. Three <code>cdc.compliance.*</code> topics carry the register's
 changes from Debezium; twelve <code>regulatory.raw.*</code> topics carry the documents, one per source. Kafka Connect's own
 <code>_connect_*</code> topics are hidden ("Show internal topics").</em></p>
 <hr />
@@ -811,6 +866,35 @@ a SHA-256 hash (<code>email_sha256</code>) for joins. Names stay, but they're ma
 </tr>
 </tbody>
 </table></div>
+<h3>6.5 The compliance loop</h3>
+<p>Built in <code>silver_loop.sql</code>, with the same two-source rule as the register (§6.3): the latest demo server's CDC state,
+or the seed files until a server has sent these topics.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Transformation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>controls</code>, <code>obligation_controls</code>, <code>attestations</code></td>
+<td>CDC <code>AUTO CDC</code> <strong>SCD 1</strong> (<code>*_current</code>), else the seed file</td>
+<td>Only the current state is needed</td>
+</tr>
+<tr>
+<td><code>issues</code></td>
+<td>The same, plus <code>issues_history</code>: <strong>SCD 2</strong> on status, severity and target date</td>
+<td>Shows how often a fix was given more time</td>
+</tr>
+<tr>
+<td><code>evidence_files</code></td>
+<td>One row per file that arrived in the volume <code>ref.evidence</code>; path and size only</td>
+<td>A sign-off that names a file can be checked against what was really stored. A file deleted later stays listed</td>
+</tr>
+</tbody>
+</table></div>
 <hr />
 <h2>7. Gold: answers for the dashboard</h2>
 <p>Gold tables are built for reading: one question per table, with no personal data. Owners appear only as their
@@ -874,8 +958,49 @@ previous demo's simulator work. The flag <code>in_latest_demo</code> lets the da
 pair every document with every obligation in its domain; the links make every hit meaningful.</p>
 <p><strong>"Overdue" uses the fixed date</strong> (<code>as_of_date</code> = 2026-12-01 from the pipeline configuration), consistent with the
 synthetic data.</p>
+<h3>The compliance loop: coverage, issues, sign-offs, posture</h3>
+<p>Built in <code>gold_loop.sql</code>. Coverage and posture take in every obligation that isn't waived: an implemented obligation
+still needs a working control.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>One row per</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>control_coverage</code></td>
+<td>obligation</td>
+<td><code>none</code> (no active control), <code>failing</code> (a control's latest test didn't pass), <code>untested</code> (no test in 90 days) or <code>effective</code></td>
+</tr>
+<tr>
+<td><code>issue_overview</code></td>
+<td>issue</td>
+<td>Age, past its target date or not, days to close, how often the target moved</td>
+</tr>
+<tr>
+<td><code>attestation_status</code></td>
+<td>obligation and quarter</td>
+<td>Signed, pending or exception; days late; signed without the evidence file. Due 15 days after quarter end</td>
+</tr>
+<tr>
+<td><code>compliance_posture</code></td>
+<td>obligation</td>
+<td>Red, amber or green, with every reason in words</td>
+</tr>
+</tbody>
+</table></div>
+<p>Posture is a list of rules, not a score, so each result can be checked by hand:</p>
+<ul>
+<li><strong>Red:</strong> no active control; overdue and high risk; or a High issue past its target date.</li>
+<li><strong>Amber:</strong> overdue; a control's latest test didn't pass; no test in 90 days (unless work hasn't started); an issue
+  past its target date; or the last sign-off due is missing, an exception, or lacks its evidence file.</li>
+<li><strong>Green:</strong> none of these.</li>
+</ul>
 <h3>The dashboard: Regulatory change radar</h3>
-<p>The dashboard is the end of every path. It reads <strong>only gold</strong>, through seven SQL queries (datasets), and answers
+<p>The dashboard is the end of every path. It reads <strong>only gold</strong>, through eleven SQL queries (datasets), and answers
 the team's three weekly questions from §1.</p>
 <div class="tbl"><table>
 <thead>
@@ -921,17 +1046,35 @@ the team's three weekly questions from §1.</p>
 <td><code>dq_results</code></td>
 <td>what the data-quality gate stopped, and why</td>
 </tr>
+<tr>
+<td><code>ds_posture</code>, <code>ds_attention</code></td>
+<td><code>compliance_posture</code></td>
+<td>red, amber and green by regulator, coverage by domain; the red obligations and why</td>
+</tr>
+<tr>
+<td><code>ds_issues</code></td>
+<td><code>issue_overview</code></td>
+<td>active issues by age and severity, past target first</td>
+</tr>
+<tr>
+<td><code>ds_attestations</code></td>
+<td><code>attestation_status</code></td>
+<td>the latest quarter's sign-offs by team</td>
+</tr>
 </tbody>
 </table></div>
-<p>It has three pages:</p>
+<p>It has three pages and a filter panel:</p>
 <ul>
 <li><strong>Overview</strong>: "Who owns it, and what is overdue?" Four counters (open, overdue, high-risk overdue, control pass
   rate), four bar charts and the overdue table.</li>
 <li><strong>What changed</strong>: "What changed?" and "What does it touch?" Counters for register changes and for open and overdue
   obligations with linked documents, new documents per week, the register-change log, the linked documents with AI
   summaries, and the data-quality gate.</li>
+<li><strong>Controls and sign-off</strong>: "Is it under control?" Counters for red obligations, obligations with no active control,
+  issues past target and sign-offs done; four charts; the red obligations with their reasons; the active issues. It
+  counts implemented obligations too, so its totals are higher than the Overview's open ones.</li>
 <li><strong>Filters</strong>: jurisdiction, regulator, owner team and domain, each applied to every dataset that has the column, so
-  one choice filters both pages.</li>
+  one choice filters every page.</li>
 </ul>
 <p>Three things about how it behaves:</p>
 <ul>

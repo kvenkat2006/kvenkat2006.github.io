@@ -65,7 +65,7 @@
   <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
-  <p><a class="tag" href="#phases">Phases 1–4 built</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p><a class="tag" href="#phases">Phases 1–5 built</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
   <p>For the data in depth (each source, what the demo server does to it, and why every transformation is built the
      way it is), read the <a href="databricks-lakehouse-data.html">data guide</a>.</p>
 
@@ -78,6 +78,9 @@
         (every version), and gold turns the versions into a list of what changed: status, risk, owner, due date.</li>
     <li><strong>New rules next to open work.</strong> Each document is linked to the obligations it drives, with a
         one-line AI summary and the deadline it states, from built-in AI Functions run only on what changed.</li>
+    <li><strong>From obligation to sign-off.</strong> Each obligation is checked for a working control, problems fixed in
+        time and the owner's quarterly sign-off. Fixed rules turn that into red, amber or green, always with the
+        reasons in words.</li>
     <li><strong>A run that fails safely, and a repair.</strong> A data-quality gate checks new files before the
         pipeline loads them. A bad file stops the run; after it is quarantined, a repair run reruns only what failed.</li>
     <li><strong>Different people, different views of the same tables.</strong> A regulator desk sees only its
@@ -107,7 +110,9 @@
      <a href="regulatory-assistant.html">GenAI Regulatory Assistant</a>. Around them sits a synthetic obligations
      register: 300 obligations for a fictional firm, generated to match the corpus (the same regulators and topics, in
      the same proportions, each obligation linked to real documents), 40 fictional owners, and three months of
-     control-test results. The corpus's 68 inconsistent topic tags are mapped to 12 domains; the mapping lives once, in
+     control-test results. Around it sit 80 controls, 89 issues from tests that didn't pass, and two quarters of owner
+     sign-offs with their evidence files, with gaps left in on purpose: obligations nothing is checking, late fixes,
+     evidence that was never stored. The corpus's 68 inconsistent topic tags are mapped to 12 domains; the mapping lives once, in
      code, and reaches Databricks as a reference file.</p>
   <figure>
     <a href="assets/databricks-lakehouse/data-flow.png"><img src="assets/databricks-lakehouse/data-flow.png" alt="Data flow from the laptop and the demo server into Databricks bronze, silver and gold tables, AI enrichment, governance and the dashboard" loading="lazy"></a>
@@ -132,22 +137,23 @@
         register, ordered by event time and log position so a later demo correctly overrides an earlier one; documents
         with Change Data Feed on.</li>
     <li><strong>Gold:</strong> obligations (open, overdue, latest control test), control tests, new documents per week,
-        register changes (one row per changed field, from SCD 2), and documents linked to obligations.</li>
+        register changes (one row per changed field, from SCD 2), documents linked to obligations, and the
+        compliance loop: control coverage, issues, sign-offs and posture.</li>
     <li><strong>Written in SQL, by choice:</strong> a pipeline can also take Python files or notebooks, mixed with SQL
         files. Python fits tables generated in a loop, logic that should be unit-tested, or existing DataFrame code.
         Here every transformation is a select, a join or AUTO CDC, so SQL stays shorter; the parts that need Python
         (reading Kafka, the quality gate, AI enrichment) run as job tasks around the pipeline.</li>
   </ul>
   <figure>
-    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed four parsing views and seven bronze file tables; these feed AUTO CDC streaming tables for obligations, owners, links and documents and silver tables built from files; the combined silver register, owners, links and document domains feed five gold tables, ending in doc_obligation_impact; dashed nodes outside the pipeline are the data-quality results and the AI enrichment tables and briefing view written by job tasks" loading="lazy"></a>
-    <figcaption>Every flow of the pipeline: its 34 datasets, drawn from the pipeline's own event log (the workspace
+    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed eight parsing views and twelve bronze file tables; these feed AUTO CDC streaming tables for the register, the compliance loop and the documents, and silver tables built from files; the combined silver tables feed nine gold tables, ending in compliance_posture; dashed nodes outside the pipeline are the data-quality results and the AI enrichment tables and briefing view written by job tasks" loading="lazy"></a>
+    <figcaption>Every flow of the pipeline: its 55 datasets, drawn from the pipeline's own event log (the workspace
        shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views. Dashed
        grey: outside the pipeline, the inputs and what the job tasks write (data-quality results, AI enrichment and
        the briefing view). Click to enlarge.</figcaption>
   </figure>
 
   <h3>Dashboard</h3>
-  <p>An AI/BI dashboard, "Regulatory change radar", reads only the gold tables through seven SQL queries and answers
+  <p>An AI/BI dashboard, "Regulatory change radar", reads only the gold tables through eleven SQL queries and answers
      the team's weekly questions.</p>
   <ul>
     <li><strong>Overview:</strong> who owns what, and what is overdue. Open, overdue and high-risk overdue counts, the
@@ -155,8 +161,10 @@
         overdue obligations with their latest test result.</li>
     <li><strong>What changed:</strong> new documents per week by jurisdiction and domain, the register's changes in the
         latest demo, documents linked to open obligations with AI summaries, and what the data-quality gate stopped.</li>
+    <li><strong>Controls and sign-off:</strong> whether it is under control. Red obligations and why, obligations with no
+        active control, issues past their target date, and the latest quarter's sign-offs.</li>
     <li><strong>Filters:</strong> jurisdiction, regulator, owner team and domain, each bound to every query that has the
-        column, so one choice filters both pages.</li>
+        column, so one choice filters every page.</li>
     <li><strong>Deployed from code:</strong> the dashboard is a JSON file in the bundle. Its queries use bare table
         names and the bundle supplies the catalog and schema, so the same file serves development and demo.</li>
     <li><strong>Runs as the viewer:</strong> each query runs with the permissions of the person looking, so the row
@@ -169,6 +177,25 @@
     <a href="assets/databricks-lakehouse/dashboard.png"><img src="assets/databricks-lakehouse/dashboard.png" style="max-width: 669px" alt="The dashboard's Overview page: open, overdue and high-risk overdue obligations, control pass rate, and bar charts by regulator, team and risk, due quarter and test month" loading="lazy"></a>
     <figcaption>The Overview page, from the gold tables: open and overdue work by regulator and team, when it falls
        due, and control tests by month.</figcaption>
+  </figure>
+
+  <h3>The compliance loop: is it under control?</h3>
+  <p>Knowing that an obligation exists, and even that it is done, doesn't show that it is met. The loop follows each one
+     further: the controls that meet it, the tests of those controls, the issue opened when a test doesn't pass, the fix,
+     and the owner's sign-off each quarter.</p>
+  <table>
+    <tr><th>Posture</th><th>When</th></tr>
+    <tr><td>Red</td><td>No active control; or overdue and high risk; or a high-severity issue past its target date.</td></tr>
+    <tr><td>Amber</td><td>Overdue; a control's latest test didn't pass; no test in 90 days; an issue past its target date;
+        or the last sign-off due is missing, an exception, or lacks its evidence file.</td></tr>
+    <tr><td>Green</td><td>None of these.</td></tr>
+  </table>
+  <p>These are rules, not a score, so every red can be explained in a sentence. The rules were written a second time in
+     plain Python as a check: all 287 obligations came out the same.</p>
+  <figure>
+    <a href="assets/databricks-lakehouse/controls.png"><img src="assets/databricks-lakehouse/controls.png" alt="The Controls and sign-off page: 26 red obligations, 15 with no active control, 5 issues past target and 61% signed off in the latest quarter; stacked bars of red, amber and green obligations by regulator, and of control coverage by domain" loading="lazy"></a>
+    <figcaption>From the "Controls and sign-off" page: the four counters, posture by regulator and control coverage by
+       domain. Synthetic register, from a development run.</figcaption>
   </figure>
 
   <h3>The job: a quality gate, a repair, and AI only for what changed</h3>
@@ -192,7 +219,7 @@
      (US, EU, global). Three techniques, each where it fits:</p>
   <table>
     <tr><th>Technique</th><th>What it does here</th></tr>
-    <tr><td>Row filter</td><td>One function on six tables: a desk sees only the regulators mapped to its group.</td></tr>
+    <tr><td>Row filter</td><td>One function on ten tables: a desk sees only the regulators mapped to its group.</td></tr>
     <tr><td>Attribute-based masking (ABAC)</td><td>One policy per schema masks every column tagged as personal data,
         including columns tagged later.</td></tr>
     <tr><td>Masking on write</td><td>The register's owner table stores only a redacted email and a hash; the raw value
@@ -228,7 +255,7 @@
     <tr><td>Data may be used for training</td><td>Public documents and synthetic data only.</td></tr>
   </table>
 
-  <h2 id="phases">How it was built: four phases</h2>
+  <h2 id="phases">How it was built: five phases</h2>
   <p>The project was built in slices. Phase 1 takes the simplest data all the way from source to dashboard, so
      every stage works end to end before any of it gets deep; each later phase adds one layer of depth to that working
      whole.</p>
@@ -242,10 +269,13 @@
         Data Feed. An Airflow DAG that starts the same job is written but not run.</td><td>Built</td></tr>
     <tr><td>4 · Governance and polish</td><td>Personas, row filters, attribute-based masking, masking on write,
         lineage; final design documents and this page; a short video.</td><td>Built; video to come</td></tr>
+    <tr><td>5 · Compliance loop</td><td>Controls, issues and owner sign-offs with evidence files; coverage, posture with its
+        reasons, and the "Controls and sign-off" page.</td><td>Built in development; live demo run to come</td></tr>
   </table>
 
   <h2>What comes next</h2>
-  <p>A short video of a demo run.</p>
+  <p>A live demo run through the compliance loop, then finding new obligations in new documents: proposing them, matching
+     them to the register and measuring how often that is right. And a short video of a demo run.</p>
 
   <footer>
     <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>
