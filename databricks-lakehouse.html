@@ -65,7 +65,7 @@
   <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
-  <p><a class="tag" href="#phases">Phases 1–5 built, 6 in development</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p><a class="tag" href="#phases">Phases 1–6 built</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
   <p>For the data in depth (each source, what the demo server does to it, and why every transformation is built the
      way it is), read the <a href="databricks-lakehouse-data.html">data guide</a>.
      For a short technical overview, read the <a href="databricks-lakehouse-two-pager.html">two-pager</a>.</p>
@@ -149,11 +149,11 @@
         (reading Kafka, the quality gate, AI enrichment) run as job tasks around the pipeline.</li>
   </ul>
   <figure>
-    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed eight parsing views and twelve bronze file tables; these feed AUTO CDC streaming tables for the register, the compliance loop and the documents, and silver tables built from files; the combined silver tables feed nine gold tables, ending in compliance_posture; dashed nodes outside the pipeline are the data-quality results and the AI enrichment tables and briefing view written by job tasks" loading="lazy"></a>
+    <a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed eight parsing views and twelve bronze file tables; these feed AUTO CDC streaming tables for the register, the compliance loop and the documents, and silver tables built from files; the combined silver tables feed nine gold tables, ending in compliance_posture; dashed nodes outside the pipeline are the data-quality results the AI enrichment tables and briefing view, and the new-obligation tables and views, written by job tasks" loading="lazy"></a>
     <figcaption>Every flow of the pipeline: its 55 datasets, drawn from the pipeline's own event log (the workspace
        shows this graph but can't export it). Blue: AUTO CDC; orange: Auto Loader; green: materialized views. Dashed
        grey: outside the pipeline, the inputs and what the job tasks write (data-quality results, AI enrichment and
-       the briefing view). Click to enlarge.</figcaption>
+       the briefing view, new obligations and their review). Click to enlarge.</figcaption>
   </figure>
 
   <h3>Dashboard</h3>
@@ -304,7 +304,7 @@
     <tr><td>5 · Compliance loop</td><td>Controls, issues and owner sign-offs with evidence files; coverage, posture with its
         reasons, and the "Controls and sign-off" page.</td><td>Built; live demo run done</td></tr>
     <tr><td>6 · New obligations</td><td>Duties found in new documents, compared with the register, reviewed by a person, and
-        measured on a labelled set.</td><td>Built in development; label review and live demo run to come</td></tr>
+        measured on a labelled set.</td><td>Built; label review and live demo run to come</td></tr>
   </table>
 
   <h2>What comes next</h2>

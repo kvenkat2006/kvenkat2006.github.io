@@ -252,13 +252,13 @@ showing a technique properly over taking a shortcut.</p>
 </table></div>
 <p>Inside Databricks, the pipeline turns those landing points into bronze, silver and gold. Every table and view, and
 every link between them, in one picture:</p>
-<figure><a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed parsing views and bronze file tables, then AUTO CDC streaming tables and silver tables, then gold tables; dashed nodes outside the pipeline are the data-quality results and the AI enrichment tables and briefing view written by job tasks" loading="lazy"></a></figure>
+<figure><a href="assets/databricks-lakehouse/pipeline-dag.svg"><img src="assets/databricks-lakehouse/pipeline-dag.svg" alt="The whole pipeline as a graph, left to right: the landing volume and the Kafka bronze table feed parsing views and bronze file tables, then AUTO CDC streaming tables and silver tables, then gold tables; dashed nodes outside the pipeline are the data-quality results the AI enrichment tables and briefing view, and the new-obligation tables and views, written by job tasks" loading="lazy"></a></figure>
 
 <p><em>Drawn from the pipeline's own event log after its latest update (the workspace shows this graph but can't export
 it). Orange: streaming tables that append (Auto Loader); dashed white: temporary views that parse the Kafka messages;
 blue: streaming tables kept by AUTO CDC (SCD 1 and 2); green: materialized views. Dashed grey: outside the pipeline,
-its two inputs on the left, and what the job tasks write around it: the data-quality results (bottom left), the AI
-enrichment tables (middle) and the briefing view (far right). Sections 5 to 8 walk through it from left to right.</em></p>
+its two inputs on the left, and what the job tasks write around it: the data-quality results, the AI
+enrichment tables and briefing view, and the tables and views that propose new obligations, with the reviewer's decisions. Sections 5 to 8 walk through it from left to right.</em></p>
 <hr />
 <h2>3. The source data</h2>
 <h3>3.1 Regulatory documents (public)</h3>

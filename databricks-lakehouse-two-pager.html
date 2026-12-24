@@ -178,7 +178,7 @@
 <h2>Limits and next steps</h2>
 <ul>
 <li><strong>Not production scale.</strong> It runs on Databricks Free Edition: serverless only, one small SQL warehouse, one active pipeline and daily usage limits.</li>
-<li><strong>AI proposes, a person decides.</strong> A review step records accept, change, duplicate or reject, and a dashboard page shows the proposals (built in the dev target so far). An accepted new duty shows red at once, because it has no control yet.</li>
+<li><strong>AI proposes, a person decides.</strong> A review step records accept, change, duplicate or reject, and a dashboard page shows the proposals. An accepted new duty shows red at once, because it has no control yet.</li>
 <li><strong>Not closed end to end.</strong> Accepted obligations aren't written back to Postgres. A later option is to publish them to Kafka, insert them at the source and let change data capture bring them back.</li>
 </ul>
 
