@@ -65,7 +65,7 @@
   <p class="lead">A compliance team tracks hundreds of regulatory obligations against a steady flow of new rules.
      This project builds the data platform behind that: sources outside Databricks, one declarative pipeline from raw
      to reporting tables, a dashboard, and the governance around it, all deployed from code.</p>
-  <p><a class="tag" href="#phases">Phases 1–5 built</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
+  <p><a class="tag" href="#phases">Phases 1–5 built, 6 in development</a><span class="tag">Databricks Free Edition</span><span class="tag">Public and synthetic data only</span></p>
   <p>For the data in depth (each source, what the demo server does to it, and why every transformation is built the
      way it is), read the <a href="databricks-lakehouse-data.html">data guide</a>.
      For a short technical overview, read the <a href="databricks-lakehouse-two-pager.html">two-pager</a>.</p>
@@ -82,6 +82,9 @@
     <li><strong>From obligation to sign-off.</strong> Each obligation is checked for a working control, problems fixed in
         time and the owner's quarterly sign-off. Fixed rules turn that into red, amber or green, always with the
         reasons in words.</li>
+    <li><strong>New duties found, a person decides.</strong> A model reads new documents for sentences that state a duty
+        and compares each with the register. It only proposes; a reviewer accepts or rejects, and how often it is right
+        is measured.</li>
     <li><strong>A run that fails safely, and a repair.</strong> A data-quality gate checks new files before the
         pipeline loads them. A bad file stops the run; after it is quarantined, a repair run reruns only what failed.</li>
     <li><strong>Different people, different views of the same tables.</strong> A regulator desk sees only its
@@ -100,7 +103,7 @@
 
   <h2>Architecture</h2>
   <figure>
-    <a href="assets/databricks-lakehouse/architecture.png"><img src="assets/databricks-lakehouse/architecture.png" alt="Architecture as built: on the laptop the Asset Bundle, reference files and a demo-secrets script; on a per-demo Hetzner server Postgres, a change simulator, Debezium, a document replayer and Redpanda on port 9092 with TLS; in Databricks a volume, one pipeline from bronze to gold, an AI enrichment task, a job with a data-quality gate and repair run, a dashboard, a secret scope, personas and Unity Catalog governance; Airflow written but not run" loading="lazy"></a>
+    <a href="assets/databricks-lakehouse/architecture.png"><img src="assets/databricks-lakehouse/architecture.png" alt="Architecture as built: on the laptop the Asset Bundle, reference files and a demo-secrets script; on a per-demo Hetzner server Postgres, a change simulator, Debezium, a document replayer and Redpanda on port 9092 with TLS; in Databricks a volume, one pipeline from bronze to gold, an AI enrichment task, a job with a data-quality gate and repair run, job tasks that find new obligations and a review step, a dashboard, a secret scope, personas and Unity Catalog governance; Airflow written but not run" loading="lazy"></a>
     <figcaption>As built: the laptop, a source server that exists only during a demo, and Databricks. The Airflow box
        is written (a DAG that starts the same job) but not run; the Claude / Gemini comparison is optional and not
        built.</figcaption>
@@ -154,7 +157,7 @@
   </figure>
 
   <h3>Dashboard</h3>
-  <p>An AI/BI dashboard, "Regulatory change radar", reads only the gold tables through eleven SQL queries and answers
+  <p>An AI/BI dashboard, "Regulatory change radar", reads only the gold tables through thirteen SQL queries and answers
      the team's weekly questions.</p>
   <ul>
     <li><strong>Overview:</strong> who owns what, and what is overdue. Open, overdue and high-risk overdue counts, the
@@ -164,6 +167,8 @@
         latest demo, documents linked to open obligations with AI summaries, and what the data-quality gate stopped.</li>
     <li><strong>Controls and sign-off:</strong> whether it is under control. Red obligations and why, obligations with no
         active control, issues past their target date, and the latest quarter's sign-offs.</li>
+    <li><strong>New obligations:</strong> the duties found in new documents, what the model proposed, what the reviewer
+        decided, and the accepted proposals.</li>
     <li><strong>Filters:</strong> jurisdiction, regulator, owner team and domain, each bound to every query that has the
         column, so one choice filters every page.</li>
     <li><strong>Deployed from code:</strong> the dashboard is a JSON file in the bundle. Its queries use bare table
@@ -199,6 +204,31 @@
        domain. Synthetic register, from a development run.</figcaption>
   </figure>
 
+  <h3>New obligations: the model proposes, a person decides</h3>
+  <p>A new document may state a duty the register doesn't have, or change one it does. This part finds those duties in
+     four steps:</p>
+  <ol>
+    <li><strong>Find sentences.</strong> Plain Python keeps the sentences that may state a duty ("must", "shall",
+        "should"), so the model reads only those.</li>
+    <li><strong>Read them.</strong> One model call per sentence returns a fixed structure: what kind of statement it is, who
+        it applies to, the duty, the deadline. Duties for regulated firms become candidates.</li>
+    <li><strong>Compare with the register.</strong> Embeddings pick the five closest obligations of the same regulator; the
+        model then decides whether the duty is covered, a change, or new.</li>
+    <li><strong>Decide.</strong> A reviewer accepts, marks as a duplicate or rejects. Every decision is kept. An accepted new
+        obligation starts red, because it has no control yet.</li>
+  </ol>
+  <p>How often is it right? Measured on a test set, with the prompts tuned on other data:</p>
+  <table>
+    <tr><th>Question</th><th>Result</th><th>95% interval</th></tr>
+    <tr><td>Of the sentences proposed as duties, how many are?</td><td>26 of 35 (74%)</td><td>58–86%</td></tr>
+    <tr><td>Of the real duties, how many are found?</td><td>23 of 30 (77%)</td><td>59–88%</td></tr>
+    <tr><td>How many comparisons with the register are right?</td><td>22 of 30 (73%)</td><td>56–86%</td></tr>
+  </table>
+  <p>These numbers are provisional: an AI model drafted the test labels and a person has not reviewed them yet, the sets are
+     small, and an earlier run on the same test set had shown where the first prompts failed. About one proposal in four is
+     wrong, which is why nothing enters the register by itself. One real example: the model took a bank's green asset
+     ratio disclosure for a change to a crypto-asset reporting obligation, which is a separate duty.</p>
+
   <h3>The job: a quality gate, a repair, and AI only for what changed</h3>
   <figure>
     <a href="assets/databricks-lakehouse/job-repair.png"><img src="assets/databricks-lakehouse/job-repair.png" alt="Timeline of one job run: dq_check fails twice (an automatic retry), refresh_pipeline and ai_enrich are skipped; after a repair, dq_check passes and the pipeline and AI enrichment run, while ingest_kafka is not run again" loading="lazy"></a>
@@ -220,7 +250,8 @@
      (US, EU, global). Three techniques, each where it fits:</p>
   <table>
     <tr><th>Technique</th><th>What it does here</th></tr>
-    <tr><td>Row filter</td><td>One function on ten tables: a desk sees only the regulators mapped to its group.</td></tr>
+    <tr><td>Row filter</td><td>One function on ten tables, and inside the two review views: a desk sees only the
+        regulators mapped to its group.</td></tr>
     <tr><td>Attribute-based masking (ABAC)</td><td>One policy per schema masks every column tagged as personal data,
         including columns tagged later.</td></tr>
     <tr><td>Masking on write</td><td>The register's owner table stores only a redacted email and a hash; the raw value
@@ -256,7 +287,7 @@
     <tr><td>Data may be used for training</td><td>Public documents and synthetic data only.</td></tr>
   </table>
 
-  <h2 id="phases">How it was built: five phases</h2>
+  <h2 id="phases">How it was built: six phases</h2>
   <p>The project was built in slices. Phase 1 takes the simplest data all the way from source to dashboard, so
      every stage works end to end before any of it gets deep; each later phase adds one layer of depth to that working
      whole.</p>
@@ -272,11 +303,13 @@
         lineage; final design documents and this page; a short video.</td><td>Built; video to come</td></tr>
     <tr><td>5 · Compliance loop</td><td>Controls, issues and owner sign-offs with evidence files; coverage, posture with its
         reasons, and the "Controls and sign-off" page.</td><td>Built; live demo run done</td></tr>
+    <tr><td>6 · New obligations</td><td>Duties found in new documents, compared with the register, reviewed by a person, and
+        measured on a labelled set.</td><td>Built in development; label review and live demo run to come</td></tr>
   </table>
 
   <h2>What comes next</h2>
-  <p>Finding new obligations in new documents: proposing them, matching
-     them to the register and measuring how often that is right. And a short video of a demo run.</p>
+  <p>A person's review of the test labels, then final accuracy numbers; the new-obligations part in a live demo run; and a
+     short video of one.</p>
 
   <footer>
     <a href="./">All projects</a> · <a href="https://www.dheefinity.com">dheefinity.com</a>

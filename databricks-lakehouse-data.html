@@ -356,7 +356,7 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
 <tr>
 <td><code>obligation</code></td>
 <td>300</td>
-<td><code>obligation_id</code> (<code>OBL-0001</code>…), <code>title</code>, <code>regulator_id</code>, <code>domain_id</code>, <code>owner_id</code>, <code>status</code>, <code>risk_rating</code>, <code>created_at</code>, <code>due_date</code></td>
+<td><code>obligation_id</code> (<code>OBL-0001</code>…), <code>title</code>, <code>description</code>, <code>regulator_id</code>, <code>domain_id</code>, <code>owner_id</code>, <code>status</code>, <code>risk_rating</code>, <code>created_at</code>, <code>due_date</code></td>
 </tr>
 <tr>
 <td><code>obligation_doc_link</code></td>
@@ -397,7 +397,9 @@ and it's public, which Free Edition's terms require (Databricks may use workspac
 <li><strong>A believable status mix:</strong> 20% not started, 35% in progress, 40% implemented, 5% waived. Open work is due
   between about 5 months ago and 14 months ahead, so roughly a quarter of it is overdue. Risk is 25% High, 50% Medium,
   25% Low.</li>
-<li><strong>Titles come from templates per domain</strong> ("SEC: Best-execution review for equity orders (monthly)").</li>
+<li><strong>Titles and descriptions come from templates per domain</strong> (<code>sources/seed/templates.py</code>): "SEC: Best-execution review
+  for equity orders (monthly)", and one sentence saying what has to be done. New duties found in documents (phase 6)
+  are matched against both.</li>
 <li><strong>The compliance loop has deliberate gaps</strong> (<code>sources/seed/loop.py</code>): about 8% of open obligations have no control;
   every test that didn't pass has an issue, and some are past their target date; some sign-offs are late, pending or
   exceptions; and four name an evidence file that was never stored. Only High-risk obligations need evidence.</li>
@@ -728,9 +730,10 @@ Streaming (<code>availableNow</code>: read what's there, then stop) and appends 
   update while the broker is gone. Landing Kafka in a Delta table keeps the pipeline independent of the source: with
   <code>sources_mode=files</code> the task only makes sure the table exists.</li>
 <li><strong>Why <code>source_host</code> on every row:</strong> each demo server is a <strong>new source system</strong>. Its Kafka offsets and Postgres log
-  positions start from zero again. Recording the host lets silver tell servers apart.</li>
-<li><strong>Why a checkpoint per host:</strong> a checkpoint remembers offsets. Offsets from yesterday's server mean nothing for
-  today's, so each host gets its own checkpoint folder.</li>
+  positions start from zero again. The column holds the server's name with its start time, not its address, because
+  the cloud provider gives out the same IP again. It lets silver tell servers apart.</li>
+<li><strong>Why a checkpoint per server:</strong> a checkpoint remembers offsets. Offsets from yesterday's server mean nothing for
+  today's, so each server gets its own checkpoint folder.</li>
 </ul>
 <p>Credentials come from the secret scope <code>regulake-kafka-&lt;target&gt;</code>, filled per demo by <code>scripts/demo_secrets.py</code>. They
 never appear in code, job parameters or logs.</p>
@@ -1000,7 +1003,7 @@ still needs a working control.</p>
 <li><strong>Green:</strong> none of these.</li>
 </ul>
 <h3>The dashboard: Regulatory change radar</h3>
-<p>The dashboard is the end of every path. It reads <strong>only gold</strong>, through eleven SQL queries (datasets), and answers
+<p>The dashboard is the end of every path. It reads <strong>only gold</strong>, through thirteen SQL queries (datasets), and answers
 the team's three weekly questions from §1.</p>
 <div class="tbl"><table>
 <thead>
@@ -1061,6 +1064,16 @@ the team's three weekly questions from §1.</p>
 <td><code>attestation_status</code></td>
 <td>the latest quarter's sign-offs by team</td>
 </tr>
+<tr>
+<td><code>ds_candidates</code></td>
+<td><code>candidate_queue</code></td>
+<td>duties found in new documents: counts by state, the model's proposal against the reviewer's decision, the review queue</td>
+</tr>
+<tr>
+<td><code>ds_proposals</code></td>
+<td><code>obligation_proposals</code></td>
+<td>accepted proposals with the posture they start with</td>
+</tr>
 </tbody>
 </table></div>
 <p>It has three pages and a filter panel:</p>
@@ -1078,7 +1091,7 @@ the team's three weekly questions from §1.</p>
 </ul>
 <p>Three things about how it behaves:</p>
 <ul>
-<li><strong>It runs as the viewer.</strong> Each query runs with the permissions of the person looking, so the row filters of §8.2
+<li><strong>It runs as the viewer.</strong> Each query runs with the permissions of the person looking, so the row filters of §8.3
   apply: a regulator desk sees only its own regulators' obligations, documents and tests, on every chart.</li>
 <li><strong>Derived values are computed in the queries.</strong> A chart can only sum, count or average a column, so flags such as
   <code>open_flag</code> and <code>due_state</code> are computed in each dataset's SQL. The pass-rate counter is an example: the query
@@ -1115,7 +1128,7 @@ tables in dev and the demo tables in demo.</p>
 </tr>
 <tr>
 <td><code>obligation</code>, <code>deadline</code>, <code>affected_entity</code></td>
-<td><code>ai_extract(body, [...])</code></td>
+<td><code>ai_query</code> on gpt-oss-120b with a JSON schema (main duty; empty when the text doesn't say)</td>
 <td>Same</td>
 </tr>
 </tbody>
@@ -1132,7 +1145,100 @@ tables in dev and the demo tables in demo.</p>
 </ul>
 <p><strong>Why built-in functions and a cap:</strong> Free Edition has no Claude or Gemini endpoints and has daily usage limits.
 Summaries are model output, and the dashboard says to check them against the source.</p>
-<h3>8.2 Governance (<code>apply_governance</code>)</h3>
+<h3>8.2 Obligation extraction (<code>extract_obligations</code>, phase 6)</h3>
+<p>After <code>ai_enrich</code>, a second task looks <strong>inside</strong> documents for the sentences that state a duty, one model call per
+sentence.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>One row per</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>silver.extracted_passages</code></td>
+<td>sentence sent to the model</td>
+<td>position in the text, heading, sentence before, the answer: <code>kind</code> (binding / guidance / definition / background), <code>applies_to</code> (regulated firms / public authority / one named party / nobody), <code>statement</code>, <code>actor</code>, <code>deadline_text</code>, <code>deadline_date</code> (only when the deadline names one calendar date), <code>frequency</code></td>
+</tr>
+<tr>
+<td><code>silver.obligation_candidates</code></td>
+<td>sentence that is binding or guidance <strong>for regulated firms</strong></td>
+<td>the same fields plus the document's <code>regulator_id</code> and <code>domain_ids</code>: what a reviewer looks at</td>
+</tr>
+<tr>
+<td><code>silver.extract_state</code></td>
+<td>document</td>
+<td>passages found and answered for its current text; <code>finished</code> when all are</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Sentences are found in plain Python first (<code>obligation_passages.py</code>): only those with <em>must, shall, is required to,
+  should, may not, is expected to</em> … are sent.</li>
+<li>A run has a budget (<code>extract_max_passages</code>, default 150 model calls) over at most <code>extract_max_docs</code> documents
+  (default 10): half-done documents first, then documents whose regulator and domain have open obligations, newest
+  first. Strong verbs go first, spread over each document; a long rule is finished over several runs.</li>
+<li>A document is done once per text version (<code>content_hash</code>); a failed call is tried again next run.</li>
+<li>Candidates are model output, not yet checked: a person reviews them (below).</li>
+</ul>
+<p>Then <code>match_candidates</code> compares each candidate with the register (at most <code>match_max_candidates</code> per run,
+default 100):</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>One row per</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>silver.text_embeddings</code></td>
+<td>text (by hash) and embedding model</td>
+<td>gte-large vector: every obligation's title + description and every candidate's statement, embedded once</td>
+</tr>
+<tr>
+<td><code>silver.candidate_matches</code></td>
+<td>candidate</td>
+<td><code>shortlist</code> (the 5 obligations of the same regulator with the highest cosine similarity, with scores), <code>decision</code> (covered / changed / new), <code>obligation_id</code> (for covered and changed), <code>reason</code> (the model's, ≤ 20 words)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Similarity only picks what the model sees: it can't tell "new" from "covered" by itself. A regulator with no
+obligation in the register gives "new" without a model call. <code>prompt_hash</code> on the passage, candidate and match tables
+names the prompt version, the same id as in <code>gold.extraction_eval</code>, so each answer can be traced to a measured score.</p>
+<p>A person then decides, with <code>scripts/review_candidates.py</code> on the laptop:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>One row per</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ref.candidate_reviews</code> (table)</td>
+<td>decision</td>
+<td><code>accept_new</code>, <code>accept_change</code>, <code>duplicate</code> (both with an obligation) or <code>reject</code>, a note, the statement as reviewed, <code>source</code> (<code>manual</code> or <code>auto_demo</code>). Append-only: the latest per candidate counts. No reviewer name</td>
+</tr>
+<tr>
+<td><code>gold.candidate_queue</code> (view)</td>
+<td>candidate from a document's <strong>current</strong> text</td>
+<td>the duty, document and link, the model's proposal, and <code>state</code>: open, accepted, duplicate or rejected</td>
+</tr>
+<tr>
+<td><code>gold.obligation_proposals</code> (view)</td>
+<td>accepted candidate</td>
+<td>a new obligation starts red ("No active control"); a change shows the existing obligation's posture</td>
+</tr>
+</tbody>
+</table></div>
+<p>They are views so that a decision shows at once, without a job run. Both views apply <code>sees_regulator()</code> themselves: the
+silver tables under them are granted to nobody but engineers. Accepted proposals are not written back to Postgres.</p>
+<h3>8.3 Governance (<code>apply_governance</code>)</h3>
 <p>After every refresh, <code>src/governance/governance.sql</code> is applied again. It's idempotent, so a table that a full
 refresh recreated gets its rules back.</p>
 <div class="tbl"><table>
@@ -1267,7 +1373,7 @@ gold from filtered rows.</p>
 <td>The pipeline must run while no demo server exists</td>
 </tr>
 <tr>
-<td><code>source_host</code> on every Kafka row, a checkpoint per host</td>
+<td><code>source_host</code> (the server's unique name) on every Kafka row, a checkpoint per server</td>
 <td>Each demo server is a new source whose offsets and log positions restart</td>
 </tr>
 <tr>
