@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-pager · Databricks Regulatory Lakehouse · Dheefinity Showcase</title>
+<meta name="description" content="The Databricks Regulatory Lakehouse in two pages: architecture, how each part works and why, measured results and limits.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a;
+    --border: #e2e2dc; --accent: #1f5f8b; --tag: #eef3f7;
+    --box: #e6eff7; --box-line: #8fb0cc; --data: #fbf2d9; --data-line: #c9a94f; --ext: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1d1d1d; --text: #ececea; --muted: #a3a39e;
+      --border: #2e2e2c; --accent: #7fb3d9; --tag: #1f2a33;
+      --box: #1d2a36; --box-line: #4d6f8c; --data: #2f2a1b; --data-line: #8a7535; --ext: #232321;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }  /* every rem below scales from this */
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 1rem/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 48px 32px 72px; }
+  nav a { font-size: .95rem; }
+  h1 { font-size: 2.3rem; margin: 16px 0 6px; }
+  .lead { color: var(--muted); max-width: 1120px; margin: 0 0 10px; font-size: 1.08rem; }
+  h2 { font-size: 1.55rem; margin: 52px 0 12px; }
+  h3 { font-size: 1.2rem; margin: 28px 0 8px; }
+  p, li { max-width: 1120px; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
+         padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  a.tag { text-decoration: none; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
+               background: #fff; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .shots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { fill: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .diagram .small { fill: var(--muted); font-size: 11px; }
+  .diagram .zone { fill: var(--muted); font-size: 12px; font-weight: 600; }
+  .diagram .b { fill: var(--box); stroke: var(--box-line); }
+  .diagram .d { fill: var(--data); stroke: var(--data-line); }
+  .diagram .e { fill: var(--ext); stroke: var(--muted); stroke-dasharray: 4 3; }
+  .diagram .ln { stroke: var(--muted); fill: none; stroke-width: 1.3; }
+  .diagram .dash { stroke-dasharray: 4 3; }
+  .diagram marker path { fill: var(--muted); }
+  table { border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  h1, h2, h3 { line-height: 1.25; }
+  @media (max-width: 600px) { html { font-size: 17px; } .wrap { padding: 32px 18px 56px; } h1 { font-size: 2rem; } }
+  footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+  code { font: .88em/1.4 Consolas, "SFMono-Regular", Menlo, monospace; background: var(--tag); padding: 1px 4px;
+         border-radius: 4px; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px;
+        overflow-x: auto; max-width: 1120px; }
+  pre code { background: none; padding: 0; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 40px 0 0; }
+  .tbl { overflow-x: auto; max-width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="databricks-lakehouse.html">← Databricks Regulatory Lakehouse</a> · <a href="./">All projects</a></nav>
+
+  <h1>Regulatory change lakehouse: technical two-pager</h1>
+<p><em>23 December 2026</em></p>
+<h2>What it does</h2>
+<p>The lakehouse brings regulatory documents, a register of compliance obligations and control-test files into one governed place on Databricks. It answers the questions a regulatory-change team asks:</p>
+<ul>
+<li>What changed, which obligations does it touch, who owns them, and what is overdue?</li>
+<li>Is each obligation covered by a working control, are issues fixed in time, and has the owner signed off?</li>
+<li>Does a new document state a duty that the register doesn't have yet?</li>
+</ul>
+<p>It is a portfolio project. The documents are public; the register, its owners and its control tests are synthetic, generated with a fixed seed to match the regulators and topics of the documents.</p>
+<h2>Architecture</h2>
+<figure style="max-width: 900px"><a href="assets/databricks-lakehouse/two-pager.png"><img src="assets/databricks-lakehouse/two-pager.png" alt="Architecture: on a source server that exists only during a demo, Postgres with a change simulator feeds Debezium and Redpanda, and a replayer sends public documents to Redpanda; in Databricks, files pass a quality gate and Kafka messages arrive through a job task into one Lakeflow pipeline with bronze, silver and gold; AI job tasks and Unity Catalog rules follow, then the dashboard" loading="lazy"></a><figcaption>Architecture, from sources to dashboard.</figcaption></figure>
+
+<p>Databricks pulls from the source server; nothing on that server survives a demo, while the lakehouse tables persist. A Lakeflow job runs the tasks in the order shown, and one pipeline builds every bronze, silver and gold table except those the job tasks write.</p>
+<h2>How each part works</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>How it is built</th>
+<th>Why this way</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sources</td>
+<td>Postgres 16 holds 7 register tables. A simulator changes rows, Debezium 2.7 reads the write-ahead log (pgoutput), and a replayer streams the documents. Redpanda carries both as Kafka topics.</td>
+<td>Shows log-based change data capture with deletes. The managed Databricks database connectors need classic compute, which Free Edition lacks.</td>
+</tr>
+<tr>
+<td>Ingestion</td>
+<td>The job task <code>ingest_kafka</code> uses Structured Streaming (<code>availableNow</code>) over TLS and SCRAM and appends raw messages to <code>bronze.kafka_events</code>. Auto Loader reads CSV files from a Unity Catalog volume.</td>
+<td>The source server exists only during a demo. A Kafka source inside the pipeline would fail every refresh in between.</td>
+</tr>
+<tr>
+<td>Quality gate</td>
+<td><code>dq_check</code> tests landing files before the pipeline runs. A finding fails the run; after the file is quarantined, a repair run reruns only the failed part.</td>
+<td>Bronze is append-only, so a bad row has to be stopped before it lands.</td>
+</tr>
+<tr>
+<td>Silver</td>
+<td><code>AUTO CDC</code> builds current state (SCD 1) and full history (SCD 2), ordered by event time, then log position. Expectations drop or flag bad rows.</td>
+<td>Each demo server restarts its log positions, so position alone would order events wrongly.</td>
+</tr>
+<tr>
+<td>Gold</td>
+<td>Materialized views for overdue work, register changes, document impact, control coverage, issue ageing and sign-off. Posture is red, amber or green by fixed rules, with every reason listed.</td>
+<td>A rule list can be explained line by line; a score can't.</td>
+</tr>
+<tr>
+<td>AI enrichment</td>
+<td><code>ai_summarize</code>, <code>ai_classify</code> and <code>ai_query</code> run on new or changed documents, found through the Change Data Feed. Unchanged text is skipped by content hash.</td>
+<td>Keeps model calls within a cap per run.</td>
+</tr>
+<tr>
+<td>New obligations</td>
+<td>Python splits documents into sentences that may state a duty. gpt-oss-120b returns kind, addressee, statement and deadline as schema-checked JSON. Embeddings shortlist 5 obligations; the model then decides covered, changed or new.</td>
+<td>Similarity alone couldn't separate a new duty from a known one.</td>
+</tr>
+<tr>
+<td>Governance</td>
+<td>Unity Catalog row filters by regulator desk, attribute-based masks on tagged personal data, and email masking on write. SQL rules are reapplied after every refresh.</td>
+<td>The dashboard runs with each viewer's own permissions, so a desk sees only its regulators.</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>One Asset Bundle deploys the schemas, volumes, pipeline, jobs, dashboard and secret scope to a dev or a demo target.</td>
+<td>The same code runs in both; secrets stay in a secret scope.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What has been measured</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scale</td>
+<td>About 425 documents from 15 regulators; 300 obligations, 80 controls, 89 issues and 558 sign-offs in the seed</td>
+</tr>
+<tr>
+<td>Live run, 20 December 2026</td>
+<td>2,419 Kafka messages in the first run and 80 in the second. The compliance tables, rebuilt from raw events in plain Python, matched silver with 0 differences</td>
+</tr>
+<tr>
+<td>Posture after that run</td>
+<td>292 obligations in scope: 165 green, 94 amber, 33 red; an independent recomputation gave 0 differences</td>
+</tr>
+<tr>
+<td>Row-level security, 5 December 2026</td>
+<td>Switching a user from engineer to EU desk cut visible obligations from 301 to 35, with names and emails masked</td>
+</tr>
+<tr>
+<td>Finding duties</td>
+<td>26 of the 35 passages the model proposed were real duties (74%, 95% interval 58–86%). With the sentence filter, 23 of 30 real duties were found (77%)</td>
+</tr>
+<tr>
+<td>Matching to the register</td>
+<td>22 of 30 decisions right (73%, 95% interval 56–86%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two AI scores are provisional: the labels were drafted by an AI model and still await human review. Prompts were tuned on separate data and frozen before this test. An earlier test run had already shown where they failed.</p>
+<h2>Limits and next steps</h2>
+<ul>
+<li><strong>Not production scale.</strong> It runs on Databricks Free Edition: serverless only, one small SQL warehouse, one active pipeline and daily usage limits.</li>
+<li><strong>AI proposes, a person decides.</strong> A review step records accept, change, duplicate or reject, and a dashboard page shows the proposals (built in the dev target so far). An accepted new duty shows red at once, because it has no control yet.</li>
+<li><strong>Not closed end to end.</strong> Accepted obligations aren't written back to Postgres. A later option is to publish them to Kafka, insert them at the source and let change data capture bring them back.</li>
+</ul>
+
+  <footer>
+    <a href="databricks-lakehouse.html">Databricks Regulatory Lakehouse</a> · <a href="./">All projects</a> ·
+    <a href="https://www.dheefinity.com">dheefinity.com</a>
+  </footer>
+</div>
+</body>
+</html>
