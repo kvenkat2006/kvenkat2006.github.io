@@ -217,15 +217,16 @@
     <li><strong>Decide.</strong> A reviewer accepts, marks as a duplicate or rejects. Every decision is kept. An accepted new
         obligation starts red, because it has no control yet.</li>
   </ol>
-  <p>How often is it right? Measured on a test set, with the prompts tuned on other data:</p>
+  <p>How often is it right? Measured on a small test set:</p>
   <table>
     <tr><th>Question</th><th>Result</th><th>95% interval</th></tr>
     <tr><td>Of the sentences proposed as duties, how many are?</td><td>26 of 35 (74%)</td><td>58–86%</td></tr>
     <tr><td>Of the real duties, how many are found?</td><td>23 of 30 (77%)</td><td>59–88%</td></tr>
     <tr><td>How many comparisons with the register are right?</td><td>22 of 30 (73%)</td><td>56–86%</td></tr>
   </table>
-  <p>These numbers are provisional: an AI model drafted the test labels and a person has not reviewed them yet, the sets are
-     small, and an earlier run on the same test set had shown where the first prompts failed. About one proposal in four is
+  <p>These numbers are provisional and somewhat optimistic. An AI model drafted the test labels and a person has not
+     reviewed them yet. The prompts were tuned mostly on separate data, but some changes came from failures seen in an
+     earlier run of the same test set. About one proposal in four is
      wrong, which is why nothing enters the register by itself. One real example: the model took a bank's green asset
      ratio disclosure for a change to a crypto-asset reporting obligation, which is a separate duty.</p>
 
