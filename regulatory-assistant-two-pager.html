@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-pager · GenAI Regulatory Assistant · Dheefinity Showcase</title>
+<meta name="description" content="The GenAI Regulatory Assistant in two pages: from public documents to a cited answer, how each part works and why, measured results and limits.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a;
+    --border: #e2e2dc; --accent: #1f5f8b; --tag: #eef3f7;
+    --box: #e6eff7; --box-line: #8fb0cc; --data: #fbf2d9; --data-line: #c9a94f; --ext: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1d1d1d; --text: #ececea; --muted: #a3a39e;
+      --border: #2e2e2c; --accent: #7fb3d9; --tag: #1f2a33;
+      --box: #1d2a36; --box-line: #4d6f8c; --data: #2f2a1b; --data-line: #8a7535; --ext: #232321;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }  /* every rem below scales from this */
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 1rem/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 48px 32px 72px; }
+  nav a { font-size: .95rem; }
+  h1 { font-size: 2.3rem; margin: 16px 0 6px; }
+  .lead { color: var(--muted); max-width: 1120px; margin: 0 0 10px; font-size: 1.08rem; }
+  h2 { font-size: 1.55rem; margin: 52px 0 12px; }
+  h3 { font-size: 1.2rem; margin: 28px 0 8px; }
+  p, li { max-width: 1120px; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent); border-radius: 999px;
+         padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; display: block;
+               background: #fff; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .shots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { fill: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .diagram .small { fill: var(--muted); font-size: 11px; }
+  .diagram .zone { fill: var(--muted); font-size: 12px; font-weight: 600; }
+  .diagram .b { fill: var(--box); stroke: var(--box-line); }
+  .diagram .d { fill: var(--data); stroke: var(--data-line); }
+  .diagram .e { fill: var(--ext); stroke: var(--muted); stroke-dasharray: 4 3; }
+  .diagram .ln { stroke: var(--muted); fill: none; stroke-width: 1.3; }
+  .diagram .dash { stroke-dasharray: 4 3; }
+  .diagram marker path { fill: var(--muted); }
+  table { border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  a.tag { text-decoration: none; }
+  figure a, .diagram a { cursor: zoom-in; display: block; }
+  h1, h2, h3 { line-height: 1.25; }
+  @media (max-width: 600px) { html { font-size: 17px; } .wrap { padding: 32px 18px 56px; } h1 { font-size: 2rem; } }
+  footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px;
+        overflow-x: auto; font: .85rem/1.5 ui-monospace, Consolas, monospace; }
+  code { font: .88em/1.4 Consolas, "SFMono-Regular", Menlo, monospace; background: var(--tag); padding: 1px 4px;
+         border-radius: 4px; }
+  .tbl { overflow-x: auto; max-width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="regulatory-assistant.html">← GenAI Regulatory Assistant</a> · <a href="./">All projects</a></nav>
+
+  <h1>GenAI regulatory assistant: technical two-pager</h1>
+<p><em>25 December 2026</em></p>
+<h2>What it does</h2>
+<p>The assistant answers questions about financial regulation from public documents and cites the passages behind each answer. When the documents don't hold the answer, it says so. It covers 427 documents from 16 regulators and public bodies in the US, the EU and Canada, and at global level.</p>
+<p>It is a portfolio project that shows a complete GenAI system: search, answers with citations, evaluation, a tool server, agents, an API and a web page.</p>
+<h2>End to end</h2>
+<figure style="max-width: 900px"><a href="assets/regulatory-assistant/two-pager.png"><img src="assets/regulatory-assistant/two-pager.png" alt="End to end: offline, public documents are chunked, embedded and put in a vector index and a keyword index, which are copied into one Docker image; online, the web page calls the API, which searches twice, fuses the ranks, asks the model and checks the citations; an MCP server and two agents use the same search; evaluation runs offline" loading="lazy"></a><figcaption>From public documents to a cited answer.</figcaption></figure>
+
+<p><strong>Offline</strong>, documents are cleaned, split into 10,436 passages, embedded and indexed. <strong>Online</strong>, one question goes through six steps:</p>
+<ol>
+<li>The API checks the session's question limits, so a refused question costs nothing.</li>
+<li>The question is searched twice: by meaning (embeddings) and by words (BM25), 30 results each. Optional filters are jurisdiction, regulator, source, document type and date.</li>
+<li>Reciprocal rank fusion merges the two lists and keeps the best 10 passages.</li>
+<li>The passages are numbered and sent to the model, with rules to use only them and cite each sentence.</li>
+<li>The reply is checked: citations to passages that weren't given are removed, and "not in the passages" is shown as such.</li>
+<li>The page shows the answer. Each [n] opens its passage, with the title, date and source link.</li>
+</ol>
+<h2>How each part works</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>How it is built</th>
+<th>Why this way</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents</td>
+<td>Public regulatory texts exported from an earlier project's Delta Lake, then curated: 1,207 documents down to 425. Two OSFI guidelines are parsed from their web pages.</td>
+<td>Most of the export came from non-financial agencies, and some pages held only menus and footers.</td>
+</tr>
+<tr>
+<td>Passages</td>
+<td>Split along section headings and sentence ends, up to 400 tokens. A header with the document's details is searched but not shown.</td>
+<td>Reports in a series read alike. The header helps search tell them apart.</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td><code>bge-small-en-v1.5</code> runs on the CPU. Every index is stamped with its embedding model and refuses queries from another.</td>
+<td>Free and private. A larger model, <code>bge-base</code>, found no more evidence and was slower.</td>
+</tr>
+<tr>
+<td>Vector search</td>
+<td>One interface over FAISS and pgvector, each with exact, HNSW and IVF indexes. The demo uses FAISS HNSW.</td>
+<td>With the same index type, both gave the same search scores. FAISS needs no database server.</td>
+</tr>
+<tr>
+<td>Models</td>
+<td>One interface over Claude and Gemini. The demo uses Claude Haiku.</td>
+<td>Switching is a setting. Claude scored slightly higher; Gemini answered in about half the time.</td>
+</tr>
+<tr>
+<td>Tool server (MCP)</td>
+<td>Six read-only tools over the same indexes, by stdio or HTTP. Filter values are checked against the documents.</td>
+<td>Any MCP client can use the search. An unknown filter returns an error instead of an empty result.</td>
+</tr>
+<tr>
+<td>Agents</td>
+<td>LangGraph follows a fixed graph: plan, search, grade, refine at most twice, answer. Google ADK lets the model choose its tools. Both have a cap on model calls.</td>
+<td>Shows a designed workflow beside a model-driven one. The page runs both next to the plain pipeline.</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>One Docker image holds the page, API, tool server, embedding model and indexes. It runs on a temporary server behind HTTPS and an access code.</td>
+<td>One process to start, and nothing to download except the image.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What has been measured</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Answers, 249 questions</td>
+<td>96.6% correct (95% interval 94.6–98.2%), counting partly correct as half</td>
+</tr>
+<tr>
+<td>Same questions in other words, 243</td>
+<td>89.9% correct (86.2–93.4%)</td>
+</tr>
+<tr>
+<td>Answers supported by the cited passages</td>
+<td>96.6% and 96.9% in those two runs</td>
+</tr>
+<tr>
+<td>Questions the documents can't answer</td>
+<td>Both declined correctly, in each run (only 2 questions)</td>
+</tr>
+<tr>
+<td>Both searches or keywords only</td>
+<td>On the reworded questions, both together gave 3.9 points more correct answers (1.0–7.2). On the originals it was a tie</td>
+</tr>
+<tr>
+<td>Right passage among the 10 sent</td>
+<td>91.5% of 492 questions</td>
+</tr>
+<tr>
+<td>Model response time</td>
+<td>Median 1.3 seconds</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>How to read these scores.</strong> A stronger model, Claude Sonnet, graded the answers; its grades haven't been checked against a second method yet. An AI model wrote 200 of the 249 questions, and another reworded them. The settings were chosen on the same questions, so the scores are somewhat optimistic. The answer scores also predate the last change to rank fusion, which improved search by 1 point.</p>
+<h2>Limits and next steps</h2>
+<ul>
+<li><strong>Search is the main weak spot.</strong> Most misses have the right document but the wrong passage. A reranking model helped, but took about 20 seconds per question on a CPU.</li>
+<li><strong>Agents aren't scored yet.</strong> They work end to end with scripted models. Whether they beat the plain pipeline needs a paid run, which is built but not started.</li>
+<li><strong>Coverage is partial.</strong> For Canada it holds only OSFI guidelines E-23 and B-10, and most US documents are from 2026.</li>
+<li><strong>It is a demo, not a service.</strong> Sessions live in memory and there are no user accounts.</li>
+</ul>
+
+  <footer>
+    <a href="regulatory-assistant.html">GenAI Regulatory Assistant</a> · <a href="./">All projects</a> ·
+    <a href="https://www.dheefinity.com">dheefinity.com</a>
+  </footer>
+</div>
+</body>
+</html>
